@@ -1,3 +1,16 @@
+
+const EMBEDDED = new URLSearchParams(location.search).get('embedded') === '1';
+if (EMBEDDED) {
+  document.documentElement.classList.add('live-embedded');
+  document.body.classList.add('live-embedded');
+  for (const link of document.querySelectorAll('a[href="/"]')) {
+    link.addEventListener('click', event => {
+      event.preventDefault();
+      try { parent.postMessage({type: 'jamddmaj-live-close'}, location.origin); } catch {}
+    });
+  }
+}
+
 const API_BASE = 'https://157.230.54.133';
 const SESSION_KEY = 'jamdWebTrialSession';
 const state = { token: '', exchanges: [], connections: [], positions: [], audit: [], loaded: false, betaAccess: false };

@@ -169,3 +169,6 @@ a { color: var(--mint); text-decoration: none; }
 .live-engine-strip b { color: var(--text); }
 .live-engine-strip .bad { color: var(--red); }
 .live-engine-strip .ok { color: var(--green); }
+
+html.live-embedded .live-header { display: none; }
+html.live-embedded .live-main { padding-top: 12px; }

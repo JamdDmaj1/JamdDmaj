@@ -5471,7 +5471,7 @@
       const MANAGED_STATUS_URL = `${WEB_APP_URL}api/status`;
       const MOBILE_OAUTH_URL = "jamddmaj://oauth";
       const MOBILE_GOOGLE_URL = "jamddmaj://google";
-      let APP_VERSION = "1.81.116";
+      let APP_VERSION = "1.81.117";
       const GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/JamdDmaj1/JamdDmaj/releases/latest";
       const DEFAULT_APK_URL = "https://github.com/JamdDmaj1/JamdDmaj/releases/latest/download/JamdDmaj-AI.apk";
       const BACKUP_API_URL = `${WEB_APP_URL}api/backup`;
@@ -15184,8 +15184,35 @@ async function fetchCryptoComparePrices() {
       // Public discovery only. These links never grant access to another
       // account, the legacy owner server, signing, or automation activation.
       document.getElementById("sideSignalsBtn").addEventListener("click", enterTraderMode);
-      document.getElementById("sideLiveBtn").addEventListener("click", () => { window.location.href = (window.JAMD_API_BASE || "") + "/live.html"; });
-      document.getElementById("liveTopBtn")?.addEventListener("click", () => { window.location.href = (window.JAMD_API_BASE || "") + "/live.html"; });
+      const liveAppShell = document.getElementById("liveAppShell");
+      const liveAppFrame = document.getElementById("liveAppFrame");
+      function openLiveApp() {
+        if (!liveAppShell || !liveAppFrame || !liveAppShell.hidden) return;
+        liveAppFrame.src = new URL("/live.html?embedded=1", location.origin).href;
+        liveAppShell.hidden = false;
+        document.body.classList.add("live-app-open");
+        try { history.pushState({jamdLiveApp: true}, "", "#live"); } catch {}
+        document.getElementById("liveAppBack")?.focus();
+      }
+      function hideLiveApp() {
+        if (!liveAppShell) return;
+        liveAppShell.hidden = true;
+        document.body.classList.remove("live-app-open");
+        liveAppFrame.src = "about:blank";
+        document.getElementById("liveTopBtn")?.focus();
+      }
+      function closeLiveApp() {
+        if (history.state?.jamdLiveApp) history.back();
+        else hideLiveApp();
+      }
+      document.getElementById("sideLiveBtn").addEventListener("click", openLiveApp);
+      document.getElementById("liveTopBtn")?.addEventListener("click", openLiveApp);
+      document.getElementById("liveAppBack")?.addEventListener("click", closeLiveApp);
+      window.addEventListener("popstate", () => { if (liveAppShell && !liveAppShell.hidden) hideLiveApp(); });
+      window.addEventListener("keydown", event => { if (event.key === "Escape" && liveAppShell && !liveAppShell.hidden) closeLiveApp(); });
+      window.addEventListener("message", event => {
+        if (event.origin === location.origin && event.data?.type === "jamddmaj-live-close") closeLiveApp();
+      });
       document.getElementById("sideSniperBtn")?.addEventListener("click", () => { location.href = "./sniper.html"; });
       for (const [id,view] of [["sideFuturesBtn","futures"],["sideAutomationBtn","automation"],["sideAssetsBtn","assets"]]) {
         document.getElementById(id).addEventListener("click", () => {
@@ -15898,8 +15925,29 @@ if (tgResult) {
       maybeShowNormalReleaseNotes();
     })();
   </script>
-  <script type="module" src="fair-launch-ui.js?v=1.38.27"></script>
-  <script type="module" src="wallet-login-ui.js?v=1.81.116"></script>
+  <style>
+  .live-app-shell { position: fixed; inset: 0; z-index: 2147483000; display: flex; flex-direction: column; background: #070d17; color: #e7eef8; padding-top: env(safe-area-inset-top); }
+  .live-app-shell[hidden] { display: none !important; }
+  .live-app-shellbar { display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 8px 12px; border-bottom: 1px solid rgba(148,163,184,.18); background: #0a1320; }
+  .live-app-shellbar strong, .live-app-shellbar small { display: block; }
+  .live-app-shellbar strong { font-size: .86rem; letter-spacing: -.01em; }
+  .live-app-shellbar small { color: #8fa3ba; font-size: .65rem; margin-top: 2px; }
+  .live-app-shellbar .live-app-beta { margin-left: auto; border: 1px solid rgba(245,158,11,.45); color: #fcd34d; background: rgba(120,53,15,.32); border-radius: 999px; padding: 4px 9px; font-size: .6rem; font-weight: 800; letter-spacing: .08em; }
+  .live-app-back { flex: 0 0 auto; border: 1px solid rgba(148,163,184,.24); background: #111c2b; color: #e7eef8; border-radius: 10px; min-height: 38px; padding: 0 12px; font: inherit; font-size: .74rem; font-weight: 800; cursor: pointer; }
+  .live-app-back:hover, .live-app-back:focus-visible { border-color: #2dd4bf; outline: none; }
+  .live-app-frame { flex: 1 1 auto; width: 100%; min-height: 0; border: 0; background: #070d17; }
+  body.live-app-open { overflow: hidden; }
+</style>
+<section class="live-app-shell" id="liveAppShell" hidden aria-label="JamdDmaj Live">
+  <header class="live-app-shellbar">
+    <button class="live-app-back" id="liveAppBack" type="button" aria-label="Back to JamdDmaj">← Back</button>
+    <div><strong>JamdDmaj Live</strong><small>Automatic futures execution</small></div>
+    <span class="live-app-beta">BETA</span>
+  </header>
+  <iframe class="live-app-frame" id="liveAppFrame" title="JamdDmaj Live" src="about:blank" allow="clipboard-read; clipboard-write"></iframe>
+</section>
+<script type="module" src="fair-launch-ui.js?v=1.38.27"></script>
+  <script type="module" src="wallet-login-ui.js?v=1.81.117"></script>
   <script type="module" src="web-trial-ui.js"></script>
   <script type="module" src="jamd-credit-ui.js"></script>
   <script type="module" src="first-visit-ui.js"></script>
