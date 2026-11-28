@@ -5471,7 +5471,7 @@
       const MANAGED_STATUS_URL = `${WEB_APP_URL}api/status`;
       const MOBILE_OAUTH_URL = "jamddmaj://oauth";
       const MOBILE_GOOGLE_URL = "jamddmaj://google";
-      let APP_VERSION = "1.81.117";
+      let APP_VERSION = "1.81.118";
       const GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/JamdDmaj1/JamdDmaj/releases/latest";
       const DEFAULT_APK_URL = "https://github.com/JamdDmaj1/JamdDmaj/releases/latest/download/JamdDmaj-AI.apk";
       const BACKUP_API_URL = `${WEB_APP_URL}api/backup`;
@@ -15202,8 +15202,10 @@ async function fetchCryptoComparePrices() {
         document.getElementById("liveTopBtn")?.focus();
       }
       function closeLiveApp() {
-        if (history.state?.jamdLiveApp) history.back();
-        else hideLiveApp();
+        hideLiveApp();
+        try {
+          if (history.state?.jamdLiveApp) history.replaceState(null, "", location.pathname + location.search);
+        } catch {}
       }
       document.getElementById("sideLiveBtn").addEventListener("click", openLiveApp);
       document.getElementById("liveTopBtn")?.addEventListener("click", openLiveApp);
@@ -15947,7 +15949,7 @@ if (tgResult) {
   <iframe class="live-app-frame" id="liveAppFrame" title="JamdDmaj Live" src="about:blank" allow="clipboard-read; clipboard-write"></iframe>
 </section>
 <script type="module" src="fair-launch-ui.js?v=1.38.27"></script>
-  <script type="module" src="wallet-login-ui.js?v=1.81.117"></script>
+  <script type="module" src="wallet-login-ui.js?v=1.81.118"></script>
   <script type="module" src="web-trial-ui.js"></script>
   <script type="module" src="jamd-credit-ui.js"></script>
   <script type="module" src="first-visit-ui.js"></script>
