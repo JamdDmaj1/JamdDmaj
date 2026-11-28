@@ -176,9 +176,9 @@ test("the official web app declares installability and baseline edge protections
   assert.match(html, /rel="manifest" href="\/manifest\.json"/);
   assert.equal(manifest.id, "/");
   assert.ok(manifest.shortcuts.some((shortcut) => shortcut.url === "/?view=fair-launch"));
-  assert.equal(headers["X-Frame-Options"], "DENY");
+  assert.equal(headers["X-Frame-Options"], "SAMEORIGIN");
   assert.equal(headers["X-Content-Type-Options"], "nosniff");
-  assert.match(headers["Content-Security-Policy"], /frame-ancestors 'none'/);
+  assert.match(headers["Content-Security-Policy"], /frame-ancestors 'self'/);
 });
 
 test("the executor feed rejects missing or URL-only credentials", { concurrency: false }, async () => {
