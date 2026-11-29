@@ -38,5 +38,7 @@ export default async function handler(request) {
     responseHeaders.delete('set-cookie');
     for (const cookie of cookies) responseHeaders.append('set-cookie', cookie);
   }
-  return new Response(upstream.body, {status: upstream.status, headers: responseHeaders});
+  const payload = await upstream.arrayBuffer().catch(() => new ArrayBuffer(0));
+  const status = upstream.status >= 200 && upstream.status <= 599 ? upstream.status : 200;
+  return new Response(payload, {status, headers: responseHeaders});
 }
