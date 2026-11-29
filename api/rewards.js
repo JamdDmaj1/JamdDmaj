@@ -12,6 +12,7 @@ export default async function handler(request) {
   const country = request.headers.get('x-vercel-ip-country') || request.headers.get('cf-ipcountry') || '';
   if (country) headers.set('x-rewards-country', country);
   headers.set('x-rewards-proxy', 'vercel');
+  if (process.env.REWARDS_PROXY_SECRET) headers.set('x-rewards-proxy-secret', process.env.REWARDS_PROXY_SECRET);
 
   const method = request.method;
   const body = ['GET', 'HEAD'].includes(method) ? undefined : await request.text();
