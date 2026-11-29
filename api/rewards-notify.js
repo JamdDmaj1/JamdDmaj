@@ -18,7 +18,9 @@ export default async function handler(request) {
   const text = String(body.text || '').trim().slice(0, 3500);
   if (!text) return Response.json({error: {code: 'message_required'}}, {status: 400});
   const token = process.env.TELEGRAM_BOT_TOKEN || '';
-  const chatId = process.env.TELEGRAM_CHAT_ID || '';
+  const defaultChatId = process.env.TELEGRAM_CHAT_ID || '';
+  const supportChatId = process.env.REWARDS_SUPPORT_CHAT_ID || defaultChatId;
+  const chatId = body.support ? supportChatId : defaultChatId;
   if (!token || !chatId) return Response.json({error: {code: 'telegram_not_configured'}}, {status: 503});
   const threadId = body.support
     ? String(process.env.REWARDS_SUPPORT_THREAD_ID || '').trim()
