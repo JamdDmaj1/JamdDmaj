@@ -5475,7 +5475,7 @@
       const MOBILE_OAUTH_URL = "jamddmaj://oauth";
       const MOBILE_GOOGLE_URL = "jamddmaj://google";
       const MOBILE_REWARDS_URL = "jamddmaj://rewards";
-      let APP_VERSION = "1.81.146";
+      let APP_VERSION = "1.81.147";
       const GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/JamdDmaj1/JamdDmaj/releases/latest";
       const DEFAULT_APK_URL = "https://github.com/JamdDmaj1/JamdDmaj/releases/latest/download/JamdDmaj-AI.apk";
       const BACKUP_API_URL = `${WEB_APP_URL}api/backup`;
@@ -10986,8 +10986,10 @@ async function openAppUpdateDownload() {
         return true;
       }
 
+      let pendingRewardsAuth = null;
       function forwardRewardsAuth(token, state) {
         if (!token) return;
+        pendingRewardsAuth = {token, state: state || ""};
         const shell = document.getElementById("rewardsAppShell");
         const frame = document.getElementById("rewardsAppFrame");
         const send = () => {
@@ -15266,6 +15268,10 @@ async function fetchCryptoComparePrices() {
       window.addEventListener("hashchange", closeRewardsOnHistoryChange, true);
       window.addEventListener("keydown", event => { if (event.key === "Escape") { if (liveAppShell && !liveAppShell.hidden) closeLiveApp(); if (rewardsAppShell && !rewardsAppShell.hidden) closeRewardsApp(); } });
       window.addEventListener("message", async event => {
+        if (event.origin === "https://www.jamddmaj.com" && event.data?.type === "jamd-rewards-ready" && pendingRewardsAuth) {
+          try { event.source?.postMessage({type: "jamd-rewards-auth", ...pendingRewardsAuth}, "https://www.jamddmaj.com"); } catch {}
+          return;
+        }
         if (event.origin === "https://www.jamddmaj.com" && event.data?.type === "jamd-rewards-open-auth" && event.data.url) {
           const browser = getNativePlugin("Browser");
           if (browser) { try { await browser.open({url: event.data.url}); return; } catch {} }
@@ -16020,7 +16026,7 @@ if (tgResult) {
   <button class="rewards-app-back" id="rewardsAppBack" type="button">← Back to app</button>
 </section>
 <script type="module" src="fair-launch-ui.js?v=1.38.27"></script>
-  <script type="module" src="wallet-login-ui.js?v=1.81.146"></script>
+  <script type="module" src="wallet-login-ui.js?v=1.81.147"></script>
   <script type="module" src="web-trial-ui.js"></script>
   <script type="module" src="jamd-credit-ui.js"></script>
   <script type="module" src="first-visit-ui.js"></script>

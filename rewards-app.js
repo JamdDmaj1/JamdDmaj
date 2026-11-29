@@ -213,6 +213,10 @@ function returnToApp() {
   location.href = `jamddmaj://rewards?token=${encodeURIComponent(token)}&state=${encodeURIComponent(state)}`;
 }
 
+if (window.parent !== window) {
+  try { window.parent.postMessage({type: 'jamd-rewards-ready'}, '*'); } catch {}
+}
+
 window.addEventListener('message', async event => {
   if (event.source !== window.parent) return;
   const nativeOrigins = ['https://localhost', 'capacitor://localhost'];
