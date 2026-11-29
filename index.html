@@ -5474,7 +5474,7 @@
       const MANAGED_STATUS_URL = `${WEB_APP_URL}api/status`;
       const MOBILE_OAUTH_URL = "jamddmaj://oauth";
       const MOBILE_GOOGLE_URL = "jamddmaj://google";
-      let APP_VERSION = "1.81.136";
+      let APP_VERSION = "1.81.137";
       const GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/JamdDmaj1/JamdDmaj/releases/latest";
       const DEFAULT_APK_URL = "https://github.com/JamdDmaj1/JamdDmaj/releases/latest/download/JamdDmaj-AI.apk";
       const BACKUP_API_URL = `${WEB_APP_URL}api/backup`;
@@ -15979,9 +15979,9 @@ if (tgResult) {
 </section>
 
 <style>
-  .rewards-app-shell { position: fixed; inset: 0; z-index: 2147483001; background: #070c14; }
+  .rewards-app-shell { position: fixed; inset: 0; z-index: 2147483001; background: #070c14; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); }
   .rewards-app-shell[hidden] { display: none !important; }
-  .rewards-app-frame { width: 100%; height: 100%; border: 0; background: #070c14; display: block; }
+  .rewards-app-frame { width: 100%; flex: 1 1 auto; min-height: 0; border: 0; background: #070c14; display: block; }
   .rewards-app-back { position: fixed; left: 12px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 2147483002; border: 1px solid rgba(45,212,191,.45); background: rgba(8,18,30,.92); color: #e8f0f8; border-radius: 999px; min-height: 42px; padding: 0 14px; font: 800 .74rem Inter, system-ui, sans-serif; cursor: pointer; box-shadow: 0 12px 36px rgba(0,0,0,.35); }
   body.rewards-app-open { overflow: hidden; }
 </style>
@@ -15990,7 +15990,7 @@ if (tgResult) {
   <button class="rewards-app-back" id="rewardsAppBack" type="button">← Back to app</button>
 </section>
 <script type="module" src="fair-launch-ui.js?v=1.38.27"></script>
-  <script type="module" src="wallet-login-ui.js?v=1.81.136"></script>
+  <script type="module" src="wallet-login-ui.js?v=1.81.137"></script>
   <script type="module" src="web-trial-ui.js"></script>
   <script type="module" src="jamd-credit-ui.js"></script>
   <script type="module" src="first-visit-ui.js"></script>
