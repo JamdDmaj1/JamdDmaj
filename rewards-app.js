@@ -4,6 +4,7 @@ const $ = id => document.getElementById(id);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch]));
 const money = value => Number(value || 0).toFixed(2) + ' USDC';
 const API_BASE = window.REWARDS_API_BASE || '';
+const AUTH_BASE = API_BASE ? 'https://157-230-54-133.sslip.io/rewards-api' : '';
 const state = {
   config: null,
   me: null,
@@ -26,15 +27,20 @@ const state = {
 };
 
 async function api(path, options = {}) {
-  const response = await fetch(`${API_BASE}?path=${encodeURIComponent(path)}`, {
+  const savedToken = localStorage.getItem('rewardsToken') || '';
+  const directAuth = path.startsWith('/api/auth/');
+  const url = directAuth ? `${AUTH_BASE}${path}` : `${API_BASE}?path=${encodeURIComponent(path)}`;
+  const response = await fetch(url, {
     method: options.method || 'GET',
-    headers: options.body ? {'Content-Type': 'application/json'} : {},
+    headers: {...(options.body ? {'Content-Type': 'application/json'} : {}), ...(savedToken ? {Authorization: `Bearer ${savedToken}`} : {})},
     body: options.body ? JSON.stringify(options.body) : undefined,
-    credentials: 'same-origin',
+    credentials: directAuth ? 'omit' : 'same-origin',
     cache: 'no-store'
   });
   let data = {};
   try { data = await response.json(); } catch {}
+  if (data?.token) localStorage.setItem('rewardsToken', data.token);
+  if (path.includes('/auth/logout')) localStorage.removeItem('rewardsToken');
   if (!response.ok) {
     if (response.status === 401) {
       state.me = null;
