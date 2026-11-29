@@ -1,0 +1,26 @@
+export const config = { runtime: 'edge' };
+
+export default async function handler(request) {
+  if (request.method !== 'POST') return Response.json({error: {code: 'method_not_allowed'}}, {status: 405});
+  const secret = process.env.REWARDS_PROXY_SECRET || '';
+  if (!secret || request.headers.get('x-rewards-internal-secret') !== secret) {
+    return Response.json({error: {code: 'forbidden'}}, {status: 403});
+  }
+  const body = await request.json().catch(() => ({}));
+  const text = String(body.text || '').slice(0, 3500);
+  if (!text) return Response.json({error: {code: 'message_required'}}, {status: 400});
+  const token = process.env.TELEGRAM_BOT_TOKEN || '';
+  const chatId = process.env.TELEGRAM_CHAT_ID || '';
+  if (!token || !chatId) return Response.json({error: {code: 'telegram_not_configured'}}, {status: 503});
+  const upstream = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({chat_id: chatId, text: `Jamd's Rewards: ${text}`.slice(0, 4000)}),
+    signal: AbortSignal.timeout(10000)
+  });
+  const payload = await upstream.json().catch(() => ({}));
+  if (!upstream.ok || payload.ok !== true) {
+    return Response.json({error: {code: 'telegram_send_failed'}}, {status: 502});
+  }
+  return Response.json({ok: true});
+}
