@@ -4,7 +4,6 @@ export default async function handler(request) {
   const url = new URL(request.url);
   const suffix = String(url.searchParams.get('path') || '').replace(/^\/+/, '');
   const targetUrl = new URL(`https://157-230-54-133.sslip.io/rewards-api/${suffix}`);
-  targetUrl.search = '';
 
   const headers = new Headers(request.headers);
   headers.delete('host');
