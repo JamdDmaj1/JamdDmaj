@@ -115,16 +115,25 @@
       <section id="ownerView" class="view" hidden>
         <div class="view-head"><div><h2 data-i18n="ownerTitle">Owner panel</h2><p data-i18n="ownerText">Only the owner can publish tasks, review proofs and approve withdrawals.</p></div><button class="button ghost" id="refreshAdmin" type="button" data-i18n="refresh">Refresh</button></div>
         <p class="budget-line" id="ownerBudget"></p>
+        <article class="panel vault-panel">
+          <div class="vault-head"><div><h3 data-i18n="ownerVault">Owner vault</h3><p data-i18n="ownerVaultText">Fund the rewards you publish. This prototype records test deposits; no real USDC is deposited.</p></div><strong id="vaultAvailable">0.00 USDC</strong></div>
+          <form id="vaultForm" class="inline-form">
+            <label><span data-i18n="depositAmount">Deposit amount (USDC)</span><input id="vaultAmount" type="number" min="1" max="10000" step="0.01" value="100" required></label>
+            <button class="button primary" type="submit" data-i18n="depositTest">Deposit test funds</button>
+          </form>
+          <p class="fine" id="vaultMeta"></p>
+          <div id="vaultHistory" class="list"></div>
+        </article>
         <article class="panel create-panel">
           <h3 data-i18n="createTask">Create a task</h3>
           <form id="taskForm">
             <label><span data-i18n="link">Link</span><input id="taskUrl" type="url" placeholder="https://x.com/... or https://example.com" required></label>
             <div id="suggestions" class="suggestions" hidden></div>
-            <div class="form-grid">
-              <label><span data-i18n="action">Action</span><select id="taskAction" required></select></label>
-              <label><span data-i18n="reward">Reward (USDC)</span><input id="taskReward" type="number" min="0.01" max="100" step="0.01" value="0.50" required></label>
-              <label><span data-i18n="duration">Duration (seconds)</span><input id="taskDuration" type="number" min="5" max="600" value="30" required></label>
+            <div class="form-grid action-grid">
+              <div><span class="field-label" data-i18n="actions">Actions</span><div id="taskActions" class="action-picker"><p class="empty" data-i18n="parseFirst">Paste a link to load the available actions.</p></div></div>
+              <div class="total-box"><span data-i18n="totalReward">Total reward</span><strong id="taskTotal">0.00 USDC</strong><small data-i18n="totalRewardHint">Sum of the selected action prices.</small></div>
             </div>
+            <p class="fine" data-i18n="multiActionHint">Select one or more actions. Each selected action has its own price and verification.</p>
             <label><span data-i18n="titleLabel">Title</span><input id="taskTitle" type="text" maxlength="120" placeholder="Auto-generated from the link" data-i18n-placeholder="titlePlaceholder"></label>
             <label><span data-i18n="instructions">Instructions</span><textarea id="taskInstructions" rows="3" maxlength="600" placeholder="What exactly should the user do?" data-i18n-placeholder="instructionsPlaceholder"></textarea></label>
             <label><span data-i18n="feedback">Feedback template / comment</span><textarea id="taskFeedback" rows="3" maxlength="500" placeholder="Auto-generated feedback the user can copy." data-i18n-placeholder="feedbackPlaceholder"></textarea></label>
@@ -150,6 +159,7 @@
       <h2 id="modalTitle">Task</h2>
       <p id="modalInstructions"></p>
       <div class="modal-meta"><span id="modalReward"></span><a id="modalLink" target="_blank" rel="noopener noreferrer">Open link â†—</a></div>
+      <div id="modalActions" class="modal-actions"></div>
       <div id="timerBox" class="timer-box" hidden><div class="timer-track"><span id="timerFill"></span></div><strong id="timerText">0s</strong></div>
       <label id="proofWrap" hidden><span data-i18n="proofFeedback">Proof / feedback</span><textarea id="proofText" rows="4" maxlength="4000" placeholder="Paste your feedback or proof text" data-i18n-placeholder="proofPlaceholder"></textarea><button class="button ghost small" id="copyFeedback" type="button" data-i18n="copyFeedback">Copy suggested feedback</button></label>
       <label id="screenshotWrap" hidden><span data-i18n="screenshotProof">Screenshot proof</span><input id="proofScreenshot" type="file" accept="image/png,image/jpeg,image/webp"><small data-i18n="screenshotHint">Required for social tasks until X API verification is connected.</small></label>

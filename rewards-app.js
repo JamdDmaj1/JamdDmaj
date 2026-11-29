@@ -23,6 +23,8 @@ const state = {
   screenshotData: null,
   scrollMax: 0,
   parsed: null,
+  selectedActions: [],
+  vault: null,
   adminTimer: null
 };
 
@@ -181,6 +183,33 @@ async function loadTasks() {
   }
 }
 
+function isTimedAction(action) { return ['visit', 'scroll', 'feedback', 'watch'].includes(action); }
+
+function renderActionPicker() {
+  const host = $('taskActions');
+  if (!host) return;
+  if (!state.selectedActions.length) {
+    host.innerHTML = `<p class="empty">${t('parseFirst')}</p>`;
+    $('taskTotal').textContent = money(0);
+    return;
+  }
+  host.innerHTML = state.selectedActions.map((item, index) => `<div class="action-row">
+    <label><input type="checkbox" data-action-select="${index}" ${item.selected ? 'checked' : ''}><span>${esc(actionLabel(item.action))}</span></label>
+    <input type="number" data-action-price="${index}" min="0.01" max="100" step="0.01" value="${Number(item.rewardUsdc).toFixed(2)}" aria-label="${esc(t('actionPrice'))}">
+    ${isTimedAction(item.action) ? `<input type="number" data-action-duration="${index}" min="5" max="600" step="1" value="${Number(item.durationSeconds)}" aria-label="${esc(t('actionSeconds'))}">` : '<span></span>'}
+    <small>${isTimedAction(item.action) ? esc(t('timedActionHint')) : esc(t('socialActionHint'))}</small>
+  </div>`).join('');
+  host.querySelectorAll('[data-action-select]').forEach(input => input.addEventListener('change', () => { state.selectedActions[Number(input.dataset.actionSelect)].selected = input.checked; updateTaskTotal(); }));
+  host.querySelectorAll('[data-action-price]').forEach(input => input.addEventListener('input', () => { state.selectedActions[Number(input.dataset.actionPrice)].rewardUsdc = Number(input.value) || 0; updateTaskTotal(); }));
+  host.querySelectorAll('[data-action-duration]').forEach(input => input.addEventListener('input', () => { state.selectedActions[Number(input.dataset.actionDuration)].durationSeconds = Math.max(5, Math.min(600, Math.round(Number(input.value) || 30))); }));
+  updateTaskTotal();
+}
+
+function updateTaskTotal() {
+  const total = state.selectedActions.filter(item => item.selected).reduce((sum, item) => sum + (Number(item.rewardUsdc) || 0), 0);
+  if ($('taskTotal')) $('taskTotal').textContent = money(total);
+}
+
 function renderTasks() {
   const host = $('taskList');
   $('taskEmpty').hidden = state.tasks.length > 0;
@@ -189,7 +218,7 @@ function renderTasks() {
     <div class="task-head"><span class="platform">${esc(platformLabel(task.platform))}</span><span class="reward">${money(task.reward_usdc)}</span></div>
     <h3>${esc(task.title)}</h3>
     <p>${esc(task.instructions)}</p>
-    <div class="task-meta"><span>${esc(actionLabel(task.action))}</span><span>${Number(task.duration_seconds)}s</span></div>
+    <div class="task-meta"><span>${esc(task.action_labels || actionLabel(task.action))}</span><span>${Number(task.duration_seconds)}s</span></div>
     <span class="badge">${task.verification_type === 'auto_timer' ? t('autoVerified') : t('proofReview')}</span>
     <button class="button primary" type="button" data-task="${esc(task.id)}" ${task.my_status === 'approved' ? 'disabled' : ''}>${task.my_status === 'approved' ? t('completed') : t('startTask')}</button>
   </article>`).join('');
@@ -212,7 +241,7 @@ async function openTask(taskId) {
     state.submission = data.submission;
     state.startedAt = Number(data.submission.startedAt);
     state.elapsed = 0;
-    state.duration = Math.max(1, Number(task.duration_seconds) || 30);
+    state.duration = Math.max(1, Number(task.duration_seconds) || 30, ...(task.actions || []).map(item => Number(item.durationSeconds) || 0));
     renderTaskModal();
   } catch (error) {
     toast(errorMessage(error.message));
@@ -221,18 +250,21 @@ async function openTask(taskId) {
 
 function renderTaskModal() {
   const task = state.task;
+  const actions = task.actions || [{action: task.action, rewardUsdc: task.reward_usdc, durationSeconds: task.duration_seconds}];
+  const names = actions.map(item => item.action);
   const manual = task.verification_type === 'manual_proof';
   $('taskModal').hidden = false;
-  $('modalPlatform').textContent = `${platformLabel(task.platform)} · ${actionLabel(task.action)}`;
+  $('modalPlatform').textContent = `${platformLabel(task.platform)} · ${task.action_labels || actionLabel(task.action)}`;
   $('modalTitle').textContent = task.title;
   $('modalInstructions').textContent = task.instructions;
   $('modalReward').textContent = money(task.reward_usdc);
   $('modalLink').href = task.url;
-  $('proofWrap').hidden = !['feedback', 'comment'].includes(task.action) && !manual;
+  $('modalActions').innerHTML = actions.map(item => `<div><span>${esc(actionLabel(item.action))}</span><strong>${money(item.rewardUsdc)}</strong></div>`).join('');
+  $('proofWrap').hidden = !names.some(action => ['feedback', 'comment'].includes(action)) && !manual;
   $('screenshotWrap').hidden = !manual;
   $('proofText').value = '';
   $('proofScreenshot').value = '';
-  $('timerBox').hidden = !['visit', 'scroll', 'watch'].includes(task.action);
+  $('timerBox').hidden = !names.some(action => ['visit', 'scroll', 'watch', 'feedback'].includes(action));
   $('modalFine').textContent = manual ? t('modalManualFine') : t('modalAutoFine');
   $('submitTask').disabled = false;
   startTimer();
@@ -353,13 +385,28 @@ function renderAdmin() {
   const admin = state.admin;
   if (!admin) return;
   if (admin.budget && $('ownerBudget')) $('ownerBudget').textContent = t('ownerBudget', {reserved: Number(admin.budget.reserved).toFixed(2), total: Number(admin.budget.total).toFixed(2), available: Number(admin.budget.available).toFixed(2)});
+  if (admin.vault && $('vaultAvailable')) {
+    state.vault = admin.vault;
+    $('vaultAvailable').textContent = money(admin.vault.available);
+    $('vaultMeta').textContent = t('vaultMeta', {total: Number(admin.vault.total).toFixed(2), deposited: Number(admin.vault.deposited).toFixed(2), reserved: Number(admin.vault.reserved).toFixed(2)});
+    $('vaultHistory').innerHTML = admin.vault.deposits?.length ? admin.vault.deposits.map(item => `<div class="row"><div><strong>${money(item.amount)}</strong><small>${esc(item.note || t('depositTest'))} · ${new Date(item.created_at).toLocaleString()}</small></div><span>${t('confirmed')}</span></div>`).join('') : `<p class="empty">${t('noDeposits')}</p>`;
+  }
   $('pendingSubmissions').innerHTML = admin.pendingSubmissions.length ? admin.pendingSubmissions.map(item => `<div class="row"><div><strong>${esc(item.email)} · ${esc(item.title)}</strong><small>${esc(localizeNote(item.note))} · ${new Date(item.submitted_at).toLocaleString()}</small>${item.screenshot_path ? `<a href="${API_BASE}?path=${encodeURIComponent(`/api/admin/uploads/${item.screenshot_path}`)}" target="_blank" rel="noopener">${t('viewProof')}</a>` : ''}</div><div class="row-actions"><button class="button small primary" data-review="${esc(item.id)}" data-status="approved" type="button">${t('approve')}</button><button class="button small danger" data-review="${esc(item.id)}" data-status="rejected" type="button">${t('reject')}</button></div></div>`).join('') : `<p class="empty">${t('noProofs')}</p>`;
   $('pendingWithdrawals').innerHTML = admin.withdrawals.length ? admin.withdrawals.map(item => `<div class="row"><div><strong>${esc(item.email)} · ${Number(item.amount).toFixed(2)} USDC</strong><small>${esc(t(item.network))} · ${esc(item.address)}</small></div><div class="row-actions"><button class="button small primary" data-withdraw="${esc(item.id)}" data-status="approved" type="button">${t('approve')}</button><button class="button small danger" data-withdraw="${esc(item.id)}" data-status="rejected" type="button">${t('reject')}</button></div></div>`).join('') : `<p class="empty">${t('noPendingWithdrawals')}</p>`;
   $('ticketAdmin').innerHTML = admin.tickets.length ? admin.tickets.map(item => `<div class="row"><div><strong>${esc(item.email)}</strong><small>${esc(item.message)}</small>${item.screenshot_path ? `<a href="${API_BASE}?path=${encodeURIComponent(`/api/admin/uploads/${item.screenshot_path}`)}" target="_blank" rel="noopener">${t('viewScreenshot')}</a>` : ''}</div><span>${esc(statusLabel(item.status))}</span></div>`).join('') : `<p class="empty">${t('noTickets')}</p>`;
-  $('ownerTasks').innerHTML = admin.tasks.length ? admin.tasks.map(task => `<div class="row"><div><strong>${esc(task.title)}</strong><small>${esc(platformLabel(task.platform))} · ${Number(task.reward_usdc).toFixed(2)} USDC · ${esc(statusLabel(task.status))}</small></div><button class="button small ghost" data-close-task="${esc(task.id)}" type="button">${t('close')}</button></div>`).join('') : `<p class="empty">${t('noOwnerTasks')}</p>`;
+  $('ownerTasks').innerHTML = admin.tasks.length ? admin.tasks.map(task => `<div class="row"><div><strong>${esc(task.title)}</strong><small>${esc(task.action_labels || actionLabel(task.action))} · ${Number(task.reward_usdc).toFixed(2)} USDC · ${esc(statusLabel(task.status))}</small></div><button class="button small ghost" data-close-task="${esc(task.id)}" type="button">${t('close')}</button></div>`).join('') : `<p class="empty">${t('noOwnerTasks')}</p>`;
   document.querySelectorAll('[data-review]').forEach(button => button.addEventListener('click', () => reviewSubmission(button.dataset.review, button.dataset.status)));
   document.querySelectorAll('[data-withdraw]').forEach(button => button.addEventListener('click', () => reviewWithdrawal(button.dataset.withdraw, button.dataset.status)));
   document.querySelectorAll('[data-close-task]').forEach(button => button.addEventListener('click', () => closeTask(button.dataset.closeTask)));
+}
+
+async function depositVault(event) {
+  event.preventDefault();
+  try {
+    const data = await api('/api/owner/vault/deposit', {method: 'POST', body: {amountUsdc: Number($('vaultAmount').value), note: 'Owner vault deposit'}});
+    toast(t('vaultDepositCreated', {amount: money(data.deposit.amount)}));
+    await loadAdmin();
+  } catch (error) { toast(errorMessage(error.message)); }
 }
 
 async function reviewSubmission(id, status) {
@@ -397,7 +444,8 @@ async function parseOwnerLink() {
     const data = await api(`/api/parse-link?url=${encodeURIComponent(url)}`);
     state.parsed = data.suggestion;
     const parsed = data.suggestion;
-    $('taskAction').innerHTML = parsed.actions.map(action => `<option value="${esc(action)}">${esc(actionLabel(action))}</option>`).join('');
+    state.selectedActions = parsed.actions.map(action => ({action, selected: false, rewardUsdc: 0.10, durationSeconds: 30}));
+    renderActionPicker();
     $('taskTitle').value = parsed.titleSuggestion;
     $('taskInstructions').value = parsed.instructionsSuggestion;
     $('taskFeedback').value = parsed.feedback;
@@ -455,12 +503,12 @@ async function submitSupport(event) {
 
 async function createTask(event) {
   event.preventDefault();
+  const selected = state.selectedActions.filter(item => item.selected);
+  if (!selected.length) { toast(t('selectAtLeastOne')); return; }
   try {
     const data = await api('/api/tasks', {method: 'POST', body: {
       url: $('taskUrl').value,
-      action: $('taskAction').value,
-      rewardUsdc: Number($('taskReward').value),
-      durationSeconds: Number($('taskDuration').value),
+      actions: selected.map(item => ({action: item.action, rewardUsdc: Number(item.rewardUsdc), durationSeconds: Number(item.durationSeconds)})),
       title: $('taskTitle').value,
       instructions: $('taskInstructions').value,
       feedbackTemplate: $('taskFeedback').value
@@ -468,6 +516,8 @@ async function createTask(event) {
     toast(t('taskPublished', {title: data.task.title}));
     $('taskForm').reset();
     $('suggestions').hidden = true;
+    state.selectedActions = [];
+    renderActionPicker();
     await loadTasks();
     await loadAdmin();
   } catch (error) { toast(errorMessage(error.message)); }
@@ -553,6 +603,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   $('connectPhantom').addEventListener('click', connectPhantom);
   $('taskForm').addEventListener('submit', createTask);
+  $('vaultForm').addEventListener('submit', depositVault);
   $('taskUrl').addEventListener('input', () => { clearTimeout(state.parseTimer); state.parseTimer = setTimeout(parseOwnerLink, 500); });
   $('refreshTasks').addEventListener('click', loadTasks);
   $('refreshAdmin').addEventListener('click', loadAdmin);

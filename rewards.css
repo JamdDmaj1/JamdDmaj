@@ -132,3 +132,32 @@ input:focus, select:focus, textarea:focus { outline: 1px solid var(--line-strong
 .x-profile { margin-bottom: 22px; }
 
 .budget-line { color: var(--muted); font-size: .72rem; margin: 0 0 12px; }
+
+/* Owner vault and multi-action tasks */
+.vault-panel { margin: 16px 0 20px; }
+.vault-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
+.vault-head h3 { margin: 0 0 6px; }
+.vault-head p { margin: 0; color: var(--muted); font-size: .85rem; }
+.vault-head strong { color: var(--teal); font-size: 1.25rem; white-space: nowrap; }
+.inline-form { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin: 16px 0 8px; }
+.inline-form label { flex: 1 1 220px; margin: 0; }
+.action-grid { align-items: start; }
+.field-label { display: block; margin-bottom: 8px; color: var(--muted); font-size: .78rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.action-picker { display: grid; gap: 8px; }
+.action-row { display: grid; grid-template-columns: minmax(0,1fr) 92px 92px; align-items: center; gap: 8px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.025); }
+.action-row label { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text); font-size: .84rem; font-weight: 650; }
+.action-row input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--teal); }
+.action-row input[type=number] { width: 100%; min-width: 0; padding: 8px 9px; font-size: .8rem; }
+.action-row small { grid-column: 1 / -1; color: var(--muted); font-size: .7rem; }
+.total-box { display: grid; gap: 5px; padding: 16px; border: 1px solid rgba(45,212,191,.35); border-radius: 14px; background: rgba(13,148,136,.08); }
+.total-box span { color: var(--muted); font-size: .74rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.total-box strong { color: var(--teal); font-size: 1.45rem; }
+.total-box small { color: var(--muted); font-size: .72rem; }
+.modal-actions { display: grid; gap: 6px; margin: 12px 0; }
+.modal-actions div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 9px; font-size: .85rem; }
+@media (max-width: 640px) {
+  .action-row { grid-template-columns: minmax(0,1fr) 78px; }
+  .action-row input[type=number] { grid-column: 2; }
+  .action-row small { display: none; }
+  .vault-head { flex-direction: column; gap: 8px; }
+}
