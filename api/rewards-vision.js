@@ -46,15 +46,16 @@ export default async function handler(request) {
         {role: 'user', content: [{type: 'text', text: userText}, {type: 'image_url', image_url: {url: imageDataUrl}}]}
       ]
     }),
-    signal: AbortSignal.timeout(30000)
+    signal: AbortSignal.timeout(20000)
   });
   if (!upstream.ok) {
     const detail = await upstream.text().catch(() => '');
-    return Response.json({error: {code: 'vision_provider_failed', status: upstream.status, detail: detail.slice(0, 200)}}, {status: 502});
+    console.error('REWARDS_VISION_UPSTREAM_FAILED', upstream.status, detail.slice(0, 300));
+    return Response.json({error: {code: 'vision_provider_failed', status: upstream.status, detail: detail.slice(0, 300)}}, {status: 502});
   }
   const payload = await upstream.json().catch(() => null);
   const text = payload?.choices?.[0]?.message?.content;
-  if (typeof text !== 'string') return Response.json({error: {code: 'vision_empty_response'}}, {status: 502});
+  if (typeof text !== 'string') { console.error('REWARDS_VISION_EMPTY', JSON.stringify(payload).slice(0, 300)); return Response.json({error: {code: 'vision_empty_response'}}, {status: 502}); }
   const match = text.match(/\{[\s\S]*\}/);
   if (!match) return Response.json({status: 'uncertain', confidence: 0, reason: 'Vision answer was not parseable.'});
   let parsed;
