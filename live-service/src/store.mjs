@@ -238,6 +238,12 @@ export function openStore(path, {now = Date.now} = {}) {
         FROM connections c JOIN configs g ON g.connection_id=c.id
         WHERE g.live_enabled=1 AND c.status='connected' ORDER BY c.created_at ASC`).all();
     },
+    connectedConnections() {
+      return db.prepare(`SELECT c.*, g.margin_usd,g.leverage,g.max_open,g.protection_roe,
+        g.daily_loss_usd,g.max_trades_day,g.live_enabled,g.live_enabled_at
+        FROM connections c JOIN configs g ON g.connection_id=c.id
+        WHERE c.status='connected' ORDER BY c.created_at ASC`).all();
+    },
     countOrdersSince(connectionId, since) {
       return db.prepare('SELECT COUNT(*) AS count FROM orders WHERE connection_id=? AND created_at>=?')
         .get(connectionId, since).count;

@@ -233,7 +233,7 @@ export function startEngine({config, store, vault, vaultContext, fetchImpl = fet
       summary.eligible = signals.length;
       health.lastSignals = signals.slice(0, 5).map(signal => ({pair: signal.pair, side: signal.side, score: signal.score}));
       health.lastRejected = feed.rejected.slice(0, 5);
-      const rows = store.activeConnections().filter(row => {
+      const rows = store.connectedConnections().filter(row => {
         const permissions = row.permissions_json ? JSON.parse(row.permissions_json) : null;
         return (!config.betaMode || config.betaAllowlist.includes(row.account_hash))
           && (config.allowUnverifiedExchanges === true || config.verifiedExchanges.includes(row.exchange))
@@ -256,7 +256,7 @@ export function startEngine({config, store, vault, vaultContext, fetchImpl = fet
             try { balance = normalizeBalance(await exchange.fetchBalance({type: 'swap'})); } catch {}
             await syncExchangePositions(store, row.account_hash, row, exchange, positions, balance);
             await manageExits({store, accountHash: row.account_hash, row, exchange, positions});
-            summary.executed += await executeSignals({store, accountHash: row.account_hash, row, exchange, positions, signals});
+            if (row.live_enabled === 1) summary.executed += await executeSignals({store, accountHash: row.account_hash, row, exchange, positions, signals});
           } finally {
             try { await exchange.close(); } catch {}
           }
