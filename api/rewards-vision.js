@@ -10,7 +10,9 @@ export default async function handler(request) {
   if (!secret || request.headers.get('x-rewards-internal-secret') !== secret) {
     return Response.json({error: {code: 'forbidden'}}, {status: 403});
   }
-  const body = await request.json().catch(() => ({}));
+  const rawBody = await request.text().catch(() => '');
+  let body = {};
+  try { body = rawBody ? JSON.parse(rawBody) : {}; } catch {}
   const imageDataUrl = String(body.imageDataUrl || '');
   if (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(imageDataUrl) || imageDataUrl.length > 3_500_000) {
     return Response.json({error: {code: 'invalid_image', debug: {type: typeof body.imageDataUrl, length: imageDataUrl.length, keys: Object.keys(body)}}}, {status: 400});
