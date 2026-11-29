@@ -442,6 +442,21 @@ function renderAdmin() {
   const admin = state.admin;
   if (!admin) return;
   if (admin.budget && $('ownerBudget')) $('ownerBudget').textContent = t('ownerBudget', {reserved: Number(admin.budget.reserved).toFixed(2), total: Number(admin.budget.total).toFixed(2), available: Number(admin.budget.available).toFixed(2)});
+  const stats = admin.stats || {};
+  if ($('ownerStats')) {
+    $('ownerStats').innerHTML = [
+      {label: t('statLogins'), value: Number(stats.totalLogins || 0), note: t('statLoginsToday', {count: Number(stats.loginsToday || 0)})},
+      {label: t('statOnline'), value: Number(stats.activeUsers || 0), note: t('statSessions', {count: Number(stats.activeSessions || 0)})},
+      {label: t('statUsers'), value: Number(stats.totalUsers || 0), note: t('statTasks', {count: Number(stats.totalTasks || 0)})},
+      {label: t('statPaid'), value: money(stats.paidRewardsUsdc || 0), note: t('statPayments', {count: Number(stats.paidRewardsCount || 0)})}
+    ].map(item => `<div class="owner-stat"><span>${esc(item.label)}</span><strong>${esc(String(item.value))}</strong><small>${esc(item.note)}</small></div>`).join('');
+  }
+  if ($('ownerHistory')) {
+    const history = admin.history || [];
+    $('ownerHistoryCount').textContent = t('historyCount', {count: history.length});
+    const typeKey = {login: 'historyLogin', task_created: 'historyTaskCreated', proof: 'historyProof', task_paid: 'historyTaskPaid', vault_deposit: 'historyVaultDeposit', withdrawal: 'historyWithdrawal', support: 'historySupport'};
+    $('ownerHistory').innerHTML = history.length ? history.map(item => `<div class="row history-row"><div><strong><span class="history-type">${esc(t(typeKey[item.type] || 'historyOther'))}</span>${item.amount ? esc(money(item.amount)) : ''}</strong><small>${esc(item.email || '')} · ${new Date(item.at).toLocaleString()}</small><p>${esc(item.description || '')}</p></div></div>`).join('') : `<p class="empty">${t('noHistory')}</p>`;
+  }
   if (admin.vault && $('vaultAvailable')) {
     state.vault = admin.vault;
     $('vaultAvailable').textContent = money(admin.vault.available);

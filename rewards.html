@@ -115,6 +115,11 @@
       <section id="ownerView" class="view" hidden>
         <div class="view-head"><div><h2 data-i18n="ownerTitle">Owner panel</h2><p data-i18n="ownerText">Only the owner can publish tasks, review proofs and approve withdrawals.</p></div><button class="button ghost" id="refreshAdmin" type="button" data-i18n="refresh">Refresh</button></div>
         <p class="budget-line" id="ownerBudget"></p>
+        <div id="ownerStats" class="owner-stats"></div>
+        <article class="panel owner-history-panel">
+          <div class="history-head"><div><h3 data-i18n="ownerHistory">History</h3><p data-i18n="ownerHistoryText">Logins, tasks, proofs, payouts, vault movements, withdrawals and support.</p></div><span class="badge" id="ownerHistoryCount"></span></div>
+          <div id="ownerHistory" class="list"></div>
+        </article>
         <article class="panel vault-panel">
           <div class="vault-head"><div><h3 data-i18n="ownerVault">Owner vault</h3><p data-i18n="ownerVaultText">Fund the rewards you publish. This prototype records test deposits; no real USDC is deposited.</p></div><strong id="vaultAvailable">0.00 USDC</strong></div>
           <form id="vaultForm" class="inline-form">
