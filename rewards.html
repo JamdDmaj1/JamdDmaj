@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Jamd's Rewards</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect rx='16' width='64' height='64' fill='%230f766e'/><text x='32' y='42' font-size='30' text-anchor='middle' fill='white' font-family='Arial'>JD</text></svg>">
+  <link rel="stylesheet" href="/rewards.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">
+      <span class="brand-mark">JD</span>
+      <span><strong>Jamd's <em>Rewards</em></strong><small data-i18n="brandTagline">Real actions. Real rewards.</small></span>
+    </a>
+    <div class="top-actions">
+      <span class="mode-badge" id="modeBadge" data-i18n="testMode">TEST MODE</span>
+      <label class="language-picker"><span class="sr-only" data-i18n="language">Language</span><select id="languageSelect" aria-label="Language"><option value="en">EN</option><option value="es">ES</option></select></label>
+      <div id="authArea" class="auth-area"></div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section id="welcome" class="welcome">
+      <div class="eyebrow" data-i18n="welcomeEyebrow">CONNECT Â· COMPLETE Â· EARN</div>
+      <h1 data-i18n-html="welcomeTitle">Get rewarded for<br><span>real actions.</span></h1>
+      <p data-i18n="welcomeText">Complete verified tasks, build your balance and withdraw to your wallet. Google sign-in is required and access is limited to the United States.</p>
+      <div class="gate-row">
+        <div class="gate"><b>1</b><span data-i18n="gateGoogle">Google login</span></div>
+        <div class="gate"><b>2</b><span data-i18n="gateUS">US-only access</span></div>
+        <div class="gate"><b>3</b><span data-i18n="gateVerify">Task verification</span></div>
+      </div>
+      <div class="auth-card" id="authCard">
+        <h2 data-i18n="authTitle">Sign in to continue</h2>
+        <p data-i18n="authText">Use the Google account you want linked to your rewards balance.</p>
+        <div id="googleButton" class="google-slot"></div>
+        <form id="devLoginForm" class="dev-login" hidden>
+          <label><span data-i18n="devLogin">Development login</span><input id="devEmail" type="email" value="owner@local.test" autocomplete="email"></label>
+          <button class="button ghost" type="submit" data-i18n="devButton">Continue in test mode</button>
+        </form>
+        <p class="fine" id="authFine" data-i18n="authFine">Google is required in production.</p>
+      </div>
+      <p class="legal-note" data-i18n="legalNote">Prototype: balances are a test ledger. No real USDC is transferred until treasury, KYC/AML and legal review are enabled.</p>
+    </section>
+
+    <section id="app" class="app" hidden>
+      <div class="app-head">
+        <div>
+          <div class="eyebrow" data-i18n="appEyebrow">JAMD'S REWARDS</div>
+          <h1 id="appTitle" data-i18n="tabTasks">Tasks</h1>
+        </div>
+        <div class="balance-chip"><span data-i18n="myBalance">My balance</span><strong id="headerBalance">0.00 USDC</strong></div>
+      </div>
+      <nav class="tabs" aria-label="Rewards sections">
+        <button class="tab active" data-tab="tasks" type="button" data-i18n="tabTasks">Tasks</button>
+        <button class="tab" data-tab="wallet" type="button" data-i18n="tabWallet">Wallet</button>
+        <button class="tab" data-tab="support" type="button" data-i18n="tabSupport">Support</button>
+        <button class="tab owner-only" data-tab="owner" type="button" data-i18n="tabOwner" hidden>Owner</button>
+      </nav>
+      <div class="claim-card" id="claimCard" hidden>
+        <h2 data-i18n="claimTitle">Claim owner access</h2>
+        <p data-i18n="claimText">Enter the owner code from the server configuration. Only one owner can claim this instance.</p>
+        <form id="claimForm"><input id="claimCode" type="password" placeholder="Owner code" data-i18n-placeholder="claimPlaceholder" autocomplete="one-time-code"><button class="button primary" type="submit" data-i18n="claimButton">Claim owner</button></form>
+      </div>
+
+      <div id="usBlock" class="notice danger" hidden>
+        <strong data-i18n="usTitle">United States only.</strong>
+        <p data-i18n="usText">This rewards instance requires a US connection. It does not change or spoof your IP address.</p>
+      </div>
+
+      <section id="tasksView" class="view">
+        <div class="view-head"><div><h2 data-i18n="tasksTitle">Available tasks</h2><p data-i18n="tasksText">Complete the action and submit proof. Social tasks are reviewed before payout.</p></div><button class="button ghost" id="refreshTasks" type="button" data-i18n="refresh">Refresh</button></div>
+        <div id="taskList" class="task-grid"></div>
+        <p class="empty" id="taskEmpty" data-i18n="noTasks" hidden>No active tasks yet.</p>
+      </section>
+
+      <section id="walletView" class="view" hidden>
+        <div class="view-head"><div><h2 data-i18n="walletTitle">My balance</h2><p data-i18n="walletText">Test USDC ledger. Withdrawals are requests and are not sent on-chain in this prototype.</p></div></div>
+        <div class="wallet-grid">
+          <article class="panel balance-panel"><span data-i18n="availableBalance">Available balance</span><strong id="walletBalance">0.00 USDC</strong><small id="payoutState" data-i18n="payoutsDisabled">Payouts disabled in test mode</small></article>
+          <article class="panel">
+            <h3 data-i18n="withdraw">Withdraw</h3>
+            <form id="withdrawForm">
+              <label><span data-i18n="amount">Amount (USDC)</span><input id="withdrawAmount" type="number" min="0.01" step="0.01" required></label>
+              <label><span data-i18n="network">Network</span><select id="withdrawNetwork"><option value="solana" data-i18n="solana">Solana</option><option value="ethereum" data-i18n="ethereum">Ethereum</option></select></label>
+              <label><span data-i18n="address">Wallet address</span><input id="withdrawAddress" type="text" placeholder="Paste a valid address" data-i18n-placeholder="addressPlaceholder" required></label>
+              <button class="button ghost" id="connectPhantom" type="button" data-i18n="connectPhantom">Connect Phantom</button>
+              <button class="button primary" type="submit" data-i18n="requestWithdrawal">Request withdrawal</button>
+            </form>
+          </article>
+        </div>
+        <article class="panel x-profile"><h3 data-i18n="xProfile">X account for auto-verification</h3><p data-i18n="xProfileHint">Optional. When X API is configured, social tasks can be checked automatically.</p><form id="xProfileForm"><label><span data-i18n="xUsername">X username</span><input id="xUsername" type="text" maxlength="16" placeholder="@yourhandle"></label><button class="button ghost" type="submit" data-i18n="saveXUsername">Save X username</button></form></article>
+        <h3 data-i18n="ledgerTitle">Recent ledger</h3>
+        <div id="ledgerList" class="list"></div>
+        <h3 data-i18n="withdrawalsTitle">Withdrawal requests</h3>
+        <div id="withdrawalList" class="list"></div>
+      </section>
+
+      <section id="supportView" class="view" hidden>
+        <div class="view-head"><div><h2 data-i18n="supportTitle">Support</h2><p data-i18n="supportText">If a task was not detected, send the details and a screenshot. The owner receives the ticket.</p></div></div>
+        <article class="panel">
+          <form id="supportForm">
+            <label><span data-i18n="taskOptional">Task (optional)</span><select id="supportTask"><option value="" data-i18n="generalSupport">General support</option></select></label>
+            <label><span data-i18n="whatHappened">What happened?</span><textarea id="supportMessage" rows="4" maxlength="2000" placeholder="Explain what you completed and what was not detected." data-i18n-placeholder="supportPlaceholder" required></textarea></label>
+            <label><span data-i18n="relatedProof">Related proof (optional)</span><select id="supportSubmission"><option value="" data-i18n="noProofSelected">No proof selected</option></select></label>
+            <label><span data-i18n="screenshot">Screenshot</span><input id="supportScreenshot" type="file" accept="image/png,image/jpeg,image/webp"></label>
+            <button class="button primary" type="submit" data-i18n="sendSupport">Send to support</button>
+          </form>
+        </article>
+        <h3 data-i18n="myTickets">My tickets</h3>
+        <div id="ticketList" class="list"></div>
+      </section>
+
+      <section id="ownerView" class="view" hidden>
+        <div class="view-head"><div><h2 data-i18n="ownerTitle">Owner panel</h2><p data-i18n="ownerText">Only the owner can publish tasks, review proofs and approve withdrawals.</p></div><button class="button ghost" id="refreshAdmin" type="button" data-i18n="refresh">Refresh</button></div>
+        <p class="budget-line" id="ownerBudget"></p>
+        <article class="panel create-panel">
+          <h3 data-i18n="createTask">Create a task</h3>
+          <form id="taskForm">
+            <label><span data-i18n="link">Link</span><input id="taskUrl" type="url" placeholder="https://x.com/... or https://example.com" required></label>
+            <div id="suggestions" class="suggestions" hidden></div>
+            <div class="form-grid">
+              <label><span data-i18n="action">Action</span><select id="taskAction" required></select></label>
+              <label><span data-i18n="reward">Reward (USDC)</span><input id="taskReward" type="number" min="0.01" max="100" step="0.01" value="0.50" required></label>
+              <label><span data-i18n="duration">Duration (seconds)</span><input id="taskDuration" type="number" min="5" max="600" value="30" required></label>
+            </div>
+            <label><span data-i18n="titleLabel">Title</span><input id="taskTitle" type="text" maxlength="120" placeholder="Auto-generated from the link" data-i18n-placeholder="titlePlaceholder"></label>
+            <label><span data-i18n="instructions">Instructions</span><textarea id="taskInstructions" rows="3" maxlength="600" placeholder="What exactly should the user do?" data-i18n-placeholder="instructionsPlaceholder"></textarea></label>
+            <label><span data-i18n="feedback">Feedback template / comment</span><textarea id="taskFeedback" rows="3" maxlength="500" placeholder="Auto-generated feedback the user can copy." data-i18n-placeholder="feedbackPlaceholder"></textarea></label>
+            <button class="button primary" type="submit" data-i18n="publishTask">Publish task</button>
+          </form>
+        </article>
+        <h3 data-i18n="pendingProofs">Pending proofs</h3>
+        <div id="pendingSubmissions" class="list"></div>
+        <h3 data-i18n="pendingWithdrawals">Pending withdrawals</h3>
+        <div id="pendingWithdrawals" class="list"></div>
+        <h3 data-i18n="supportTickets">Support tickets</h3>
+        <div id="ticketAdmin" class="list"></div>
+        <h3 data-i18n="myTasks">My tasks</h3>
+        <div id="ownerTasks" class="list"></div>
+      </section>
+    </section>
+  </main>
+
+  <div id="taskModal" class="modal" hidden>
+    <div class="modal-card">
+      <button class="modal-close" id="closeTaskModal" type="button" aria-label="Close">Ã—</button>
+      <div class="eyebrow" id="modalPlatform">TASK</div>
+      <h2 id="modalTitle">Task</h2>
+      <p id="modalInstructions"></p>
+      <div class="modal-meta"><span id="modalReward"></span><a id="modalLink" target="_blank" rel="noopener noreferrer">Open link â†—</a></div>
+      <div id="timerBox" class="timer-box" hidden><div class="timer-track"><span id="timerFill"></span></div><strong id="timerText">0s</strong></div>
+      <label id="proofWrap" hidden><span data-i18n="proofFeedback">Proof / feedback</span><textarea id="proofText" rows="4" maxlength="4000" placeholder="Paste your feedback or proof text" data-i18n-placeholder="proofPlaceholder"></textarea><button class="button ghost small" id="copyFeedback" type="button" data-i18n="copyFeedback">Copy suggested feedback</button></label>
+      <label id="screenshotWrap" hidden><span data-i18n="screenshotProof">Screenshot proof</span><input id="proofScreenshot" type="file" accept="image/png,image/jpeg,image/webp"><small data-i18n="screenshotHint">Required for social tasks until X API verification is connected.</small></label>
+      <button class="button primary wide" id="submitTask" type="button" data-i18n="completeTask">Complete task</button>
+      <p class="fine" id="modalFine"></p>
+    </div>
+  </div>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script>window.REWARDS_API_BASE="/api/rewards";</script>
+  <script type="module" src="/rewards-app.js"></script>
+</body>
+</html>

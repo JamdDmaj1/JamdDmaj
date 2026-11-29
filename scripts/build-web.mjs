@@ -7,6 +7,10 @@ const output = resolve(root, "www");
 const assets = [
   "index.html",
   "live.html",
+  "rewards.html",
+  "rewards.css",
+  "rewards-app.js",
+  "rewards-i18n.js",
   "live.css",
   "live.js",
   "404.html",

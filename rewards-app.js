@@ -1,0 +1,558 @@
+import {t, setLanguage, getLanguage, applyTranslations, actionLabel, platformLabel, errorMessage, localizeNote, statusLabel, ledgerLabel} from './rewards-i18n.js';
+
+const $ = id => document.getElementById(id);
+const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch]));
+const money = value => Number(value || 0).toFixed(2) + ' USDC';
+const API_BASE = window.REWARDS_API_BASE || '';
+const state = {
+  config: null,
+  me: null,
+  tasks: [],
+  wallet: null,
+  tickets: [],
+  submissions: [],
+  admin: null,
+  activeTab: 'tasks',
+  task: null,
+  submission: null,
+  timer: null,
+  startedAt: 0,
+  elapsed: 0,
+  duration: 30,
+  screenshotData: null,
+  scrollMax: 0,
+  parsed: null,
+  adminTimer: null
+};
+
+async function api(path, options = {}) {
+  const response = await fetch(API_BASE + path, {
+    method: options.method || 'GET',
+    headers: options.body ? {'Content-Type': 'application/json'} : {},
+    body: options.body ? JSON.stringify(options.body) : undefined,
+    credentials: 'same-origin',
+    cache: 'no-store'
+  });
+  let data = {};
+  try { data = await response.json(); } catch {}
+  if (!response.ok) {
+    if (response.status === 401) {
+      state.me = null;
+      showWelcome();
+    }
+    throw Object.assign(new Error(data?.error?.code || `Request failed (${response.status})`), {status: response.status});
+  }
+  return data;
+}
+
+function toast(message) {
+  const node = $('toast');
+  node.textContent = message;
+  node.hidden = false;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => { node.hidden = true; }, 4200);
+}
+
+async function init() {
+  try {
+    state.config = await api('/api/config');
+    $('modeBadge').textContent = state.config.testMode ? t('testMode') : 'BETA';
+    if (state.config.testMode) $('modeBadge').hidden = false;
+    await loadMe();
+  } catch (error) {
+    toast(errorMessage(error.message));
+  }
+}
+
+async function loadMe() {
+  const data = await api('/api/me');
+  state.me = data.user;
+  state.balance = data.balance;
+  state.country = data.country;
+  state.usAllowed = data.usAllowed;
+  state.hasOwner = data.hasOwner;
+  state.canClaimOwner = data.canClaimOwner;
+  state.isOwner = data.isOwner;
+  renderAuth();
+  if (state.me) {
+    $('welcome').hidden = true;
+    $('app').hidden = false;
+    $('headerBalance').textContent = money(state.balance);
+    if ($('xUsername')) $('xUsername').value = state.me.xUsername || '';
+    document.querySelector('.tab.owner-only').hidden = !state.isOwner;
+    if (!state.isOwner && state.activeTab === 'owner') switchTab('tasks');
+    $('usBlock').hidden = state.usAllowed !== false;
+    if (state.usAllowed === false) {
+      $('taskList').innerHTML = '';
+      $('taskEmpty').hidden = false;
+      $('taskEmpty').textContent = t('usOnlyTasks');
+      return;
+    }
+    await refreshAll();
+  } else {
+    showWelcome();
+  }
+}
+
+function showWelcome() {
+  $('welcome').hidden = false;
+  $('app').hidden = true;
+  $('authArea').innerHTML = '';
+  const authCard = $('authCard');
+  authCard.hidden = false;
+  $('claimCard').hidden = true;
+  if (state.config?.googleEnabled) {
+    loadGoogle();
+  } else {
+    $('authFine').textContent = t('googleNotConfigured');
+  }
+  $('devLoginForm').hidden = !state.config?.devLogin;
+  if (!state.hasOwner && state.config?.googleEnabled) {
+    $('authFine').textContent = t('googleRequiredOwner');
+  }
+}
+
+function renderAuth() {
+  if (!state.me) return;
+  $('authArea').innerHTML = `<span class="user-chip">${state.me.picture ? `<img src="${esc(state.me.picture)}" alt="">` : ''}${esc(state.me.email)}${state.isOwner ? ' · ' + t('owner') : ''}</span><button class="button ghost small" id="logoutButton" type="button">Sign out</button>`;
+  $('logoutButton').addEventListener('click', async () => {
+    await api('/api/auth/logout', {method: 'POST'}).catch(() => {});
+    state.me = null;
+    showWelcome();
+  });
+  $('authCard').hidden = true;
+  $('claimCard').hidden = !(state.canClaimOwner && !state.isOwner);
+}
+
+async function loadGoogle() {
+  if (window.google?.accounts?.id) {
+    renderGoogleButton();
+    return;
+  }
+  if (!document.querySelector('script[data-google-gsi]')) {
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    script.dataset.googleGsi = '1';
+    script.onload = renderGoogleButton;
+    document.head.appendChild(script);
+  }
+}
+
+function renderGoogleButton() {
+  if (!window.google?.accounts?.id || !state.config?.googleClientId || state.me) return;
+  window.google.accounts.id.initialize({
+    client_id: state.config.googleClientId,
+    callback: async response => {
+      try {
+        await api('/api/auth/google', {method: 'POST', body: {credential: response.credential}});
+        await loadMe();
+      } catch (error) {
+        toast(errorMessage(error.message));
+      }
+    }
+  });
+  const host = $('googleButton');
+  if (!host) return;
+  host.innerHTML = '';
+  window.google.accounts.id.renderButton(host, {theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', width: 260});
+}
+
+async function refreshAll() {
+  await Promise.all([loadTasks(), loadWallet(), loadTickets()]);
+  if (state.isOwner) await loadAdmin();
+}
+
+async function loadTasks() {
+  try {
+    const data = await api('/api/tasks');
+    state.tasks = data.tasks || [];
+    renderTasks();
+    renderSupportTasks();
+  } catch (error) {
+    if (error.status !== 403) toast(errorMessage(error.message));
+  }
+}
+
+function renderTasks() {
+  const host = $('taskList');
+  $('taskEmpty').hidden = state.tasks.length > 0;
+  if (!state.tasks.length) { host.innerHTML = ''; return; }
+  host.innerHTML = state.tasks.map(task => `<article class="task-card">
+    <div class="task-head"><span class="platform">${esc(platformLabel(task.platform))}</span><span class="reward">${money(task.reward_usdc)}</span></div>
+    <h3>${esc(task.title)}</h3>
+    <p>${esc(task.instructions)}</p>
+    <div class="task-meta"><span>${esc(actionLabel(task.action))}</span><span>${Number(task.duration_seconds)}s</span></div>
+    <span class="badge">${task.verification_type === 'auto_timer' ? t('autoVerified') : t('proofReview')}</span>
+    <button class="button primary" type="button" data-task="${esc(task.id)}" ${task.my_status === 'approved' ? 'disabled' : ''}>${task.my_status === 'approved' ? t('completed') : t('startTask')}</button>
+  </article>`).join('');
+  host.querySelectorAll('[data-task]').forEach(button => button.addEventListener('click', () => openTask(button.dataset.task)));
+}
+
+function renderSupportTasks() {
+  const select = $('supportTask');
+  select.innerHTML = `<option value="">${t('generalSupport')}</option>` + state.tasks.map(task => `<option value="${esc(task.id)}">${esc(task.title)}</option>`).join('');
+}
+
+async function openTask(taskId) {
+  const task = state.tasks.find(item => item.id === taskId);
+  if (!task) return;
+  state.task = task;
+  state.screenshotData = null;
+  state.scrollMax = 0;
+  try {
+    const data = await api(`/api/tasks/${task.id}/start`, {method: 'POST'});
+    state.submission = data.submission;
+    state.startedAt = Number(data.submission.startedAt);
+    state.elapsed = 0;
+    state.duration = Math.max(1, Number(task.duration_seconds) || 30);
+    renderTaskModal();
+  } catch (error) {
+    toast(errorMessage(error.message));
+  }
+}
+
+function renderTaskModal() {
+  const task = state.task;
+  const manual = task.verification_type === 'manual_proof';
+  $('taskModal').hidden = false;
+  $('modalPlatform').textContent = `${platformLabel(task.platform)} · ${actionLabel(task.action)}`;
+  $('modalTitle').textContent = task.title;
+  $('modalInstructions').textContent = task.instructions;
+  $('modalReward').textContent = money(task.reward_usdc);
+  $('modalLink').href = task.url;
+  $('proofWrap').hidden = !['feedback', 'comment'].includes(task.action) && !manual;
+  $('screenshotWrap').hidden = !manual;
+  $('proofText').value = '';
+  $('proofScreenshot').value = '';
+  $('timerBox').hidden = !['visit', 'scroll', 'watch'].includes(task.action);
+  $('modalFine').textContent = manual ? t('modalManualFine') : t('modalAutoFine');
+  $('submitTask').disabled = false;
+  startTimer();
+}
+
+function startTimer() {
+  clearInterval(state.timer);
+  state.timer = setInterval(() => {
+    state.elapsed = Math.max(0, Math.floor((Date.now() - state.startedAt) / 1000));
+    const remaining = Math.max(0, state.duration - state.elapsed);
+    $('timerText').textContent = remaining ? t('secondsLeft', {seconds: remaining}) : t('timeComplete');
+    $('timerFill').style.width = `${Math.min(100, (state.elapsed / state.duration) * 100)}%`;
+  }, 500);
+}
+
+function closeTaskModal() {
+  clearInterval(state.timer);
+  $('taskModal').hidden = true;
+  state.task = null;
+  state.submission = null;
+  state.screenshotData = null;
+}
+
+async function submitTask() {
+  if (!state.task || !state.submission) return;
+  const task = state.task;
+  const elapsed = Math.max(state.elapsed, Math.floor((Date.now() - state.startedAt) / 1000));
+  const manual = task.verification_type === 'manual_proof';
+  if (manual && !state.screenshotData && !$('proofText').value.trim()) {
+    toast(t('uploadProof'));
+    return;
+  }
+  $('submitTask').disabled = true;
+  try {
+    const data = await api(`/api/submissions/${state.submission.id}/submit`, {
+      method: 'POST',
+      body: {
+        elapsedSeconds: elapsed,
+        scrollPercent: state.scrollMax,
+        proofText: $('proofText').value,
+        screenshotData: state.screenshotData
+      }
+    });
+    state.balance = data.balance;
+    $('headerBalance').textContent = money(data.balance);
+    if (data.submission.status === 'approved') toast(t('proofApproved', {amount: money(task.reward_usdc)}));
+    else if (data.submission.status === 'pending') toast(t('proofPending'));
+    else toast(t('proofRejected', {note: localizeNote(data.submission.note) || t('reviewRequired')}));
+    closeTaskModal();
+    await loadTasks();
+    await loadWallet();
+  } catch (error) {
+    toast(errorMessage(error.message));
+    $('submitTask').disabled = false;
+  }
+}
+
+function compressScreenshot(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const image = new Image();
+      image.onload = () => {
+        const max = 1200;
+        const scale = Math.min(1, max / Math.max(image.width, image.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(image.width * scale);
+        canvas.height = Math.round(image.height * scale);
+        canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.82));
+      };
+      image.onerror = reject;
+      image.src = reader.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+async function loadWallet() {
+  try {
+    const data = await api('/api/wallet');
+    state.wallet = data;
+    state.balance = data.balance;
+    $('walletBalance').textContent = money(data.balance);
+    $('headerBalance').textContent = money(data.balance);
+    $('payoutState').textContent = data.payoutsEnabled ? t('withdrawalsAvailable') : t('testLedgerPayoutsDisabled');
+    const ledger = data.ledger || [];
+    $('ledgerList').innerHTML = ledger.length ? ledger.map(row => `<div class="row"><div><strong>${esc(ledgerLabel(row.kind))}</strong><small>${new Date(row.created_at).toLocaleString()}</small></div><span>${Number(row.amount) >= 0 ? '+' : ''}${Number(row.amount).toFixed(2)} USDC</span></div>`).join('') : `<p class="empty">${t('noLedger')}</p>`;
+    const withdrawals = data.withdrawals || [];
+    $('withdrawalList').innerHTML = withdrawals.length ? withdrawals.map(row => `<div class="row"><div><strong>${esc(statusLabel(row.status))}</strong><small>${esc(t(row.network))} · ${esc(row.address)}</small></div><span>${Number(row.amount).toFixed(2)} USDC</span></div>`).join('') : `<p class="empty">${t('noWithdrawals')}</p>`;
+  } catch (error) {
+    if (error.status !== 403) toast(errorMessage(error.message));
+  }
+}
+
+async function loadTickets() {
+  try {
+    const [data, submissions] = await Promise.all([api('/api/tickets'), api('/api/submissions')]);
+    state.tickets = data.tickets || [];
+    state.submissions = submissions.submissions || [];
+    $('ticketList').innerHTML = state.tickets.length ? state.tickets.map(ticket => `<div class="row"><div><strong>${esc(statusLabel(ticket.status))}</strong><small>${esc(ticket.message)}</small></div><span>${new Date(ticket.created_at).toLocaleDateString()}</span></div>`).join('') : `<p class="empty">${t('noTickets')}</p>`;
+    $('supportSubmission').innerHTML = `<option value="">${t('noProofSelected')}</option>` + state.submissions.filter(item => ['pending', 'rejected'].includes(item.status)).map(item => `<option value="${esc(item.id)}">${esc(item.title)} · ${esc(statusLabel(item.status))}</option>`).join('');
+  } catch {}
+}
+
+async function loadAdmin() {
+  if (!state.isOwner) return;
+  try {
+    state.admin = await api('/api/admin');
+    renderAdmin();
+  } catch (error) {
+    toast(errorMessage(error.message));
+  }
+}
+
+function renderAdmin() {
+  const admin = state.admin;
+  if (!admin) return;
+  if (admin.budget && $('ownerBudget')) $('ownerBudget').textContent = t('ownerBudget', {reserved: Number(admin.budget.reserved).toFixed(2), total: Number(admin.budget.total).toFixed(2), available: Number(admin.budget.available).toFixed(2)});
+  $('pendingSubmissions').innerHTML = admin.pendingSubmissions.length ? admin.pendingSubmissions.map(item => `<div class="row"><div><strong>${esc(item.email)} · ${esc(item.title)}</strong><small>${esc(localizeNote(item.note))} · ${new Date(item.submitted_at).toLocaleString()}</small>${item.screenshot_path ? `<a href="${API_BASE}/api/admin/uploads/${esc(item.screenshot_path)}" target="_blank" rel="noopener">${t('viewProof')}</a>` : ''}</div><div class="row-actions"><button class="button small primary" data-review="${esc(item.id)}" data-status="approved" type="button">${t('approve')}</button><button class="button small danger" data-review="${esc(item.id)}" data-status="rejected" type="button">${t('reject')}</button></div></div>`).join('') : `<p class="empty">${t('noProofs')}</p>`;
+  $('pendingWithdrawals').innerHTML = admin.withdrawals.length ? admin.withdrawals.map(item => `<div class="row"><div><strong>${esc(item.email)} · ${Number(item.amount).toFixed(2)} USDC</strong><small>${esc(t(item.network))} · ${esc(item.address)}</small></div><div class="row-actions"><button class="button small primary" data-withdraw="${esc(item.id)}" data-status="approved" type="button">${t('approve')}</button><button class="button small danger" data-withdraw="${esc(item.id)}" data-status="rejected" type="button">${t('reject')}</button></div></div>`).join('') : `<p class="empty">${t('noPendingWithdrawals')}</p>`;
+  $('ticketAdmin').innerHTML = admin.tickets.length ? admin.tickets.map(item => `<div class="row"><div><strong>${esc(item.email)}</strong><small>${esc(item.message)}</small>${item.screenshot_path ? `<a href="${API_BASE}/api/admin/uploads/${esc(item.screenshot_path)}" target="_blank" rel="noopener">${t('viewScreenshot')}</a>` : ''}</div><span>${esc(statusLabel(item.status))}</span></div>`).join('') : `<p class="empty">${t('noTickets')}</p>`;
+  $('ownerTasks').innerHTML = admin.tasks.length ? admin.tasks.map(task => `<div class="row"><div><strong>${esc(task.title)}</strong><small>${esc(platformLabel(task.platform))} · ${Number(task.reward_usdc).toFixed(2)} USDC · ${esc(statusLabel(task.status))}</small></div><button class="button small ghost" data-close-task="${esc(task.id)}" type="button">${t('close')}</button></div>`).join('') : `<p class="empty">${t('noOwnerTasks')}</p>`;
+  document.querySelectorAll('[data-review]').forEach(button => button.addEventListener('click', () => reviewSubmission(button.dataset.review, button.dataset.status)));
+  document.querySelectorAll('[data-withdraw]').forEach(button => button.addEventListener('click', () => reviewWithdrawal(button.dataset.withdraw, button.dataset.status)));
+  document.querySelectorAll('[data-close-task]').forEach(button => button.addEventListener('click', () => closeTask(button.dataset.closeTask)));
+}
+
+async function reviewSubmission(id, status) {
+  try {
+    await api(`/api/admin/submissions/${id}/review`, {method: 'POST', body: {status}});
+    toast(status === 'approved' ? t('proofApprovedOwner') : t('proofRejectedOwner'));
+    await loadAdmin();
+    await loadWallet();
+  } catch (error) { toast(errorMessage(error.message)); }
+}
+
+async function reviewWithdrawal(id, status) {
+  try {
+    await api(`/api/admin/withdrawals/${id}/review`, {method: 'POST', body: {status}});
+    toast(status === 'approved' ? t('withdrawalApproved') : t('withdrawalRejected'));
+    await loadAdmin();
+    await loadWallet();
+  } catch (error) { toast(errorMessage(error.message)); }
+}
+
+async function closeTask(id) {
+  try {
+    await api(`/api/admin/tasks/${id}/close`, {method: 'POST'});
+    toast(t('taskClosed'));
+    await loadAdmin();
+  } catch (error) { toast(errorMessage(error.message)); }
+}
+
+async function parseOwnerLink() {
+  const url = $('taskUrl').value.trim();
+  const box = $('suggestions');
+  box.hidden = true;
+  if (!url) return;
+  try {
+    const data = await api(`/api/parse-link?url=${encodeURIComponent(url)}`);
+    state.parsed = data.suggestion;
+    const parsed = data.suggestion;
+    $('taskAction').innerHTML = parsed.actions.map(action => `<option value="${esc(action)}">${esc(actionLabel(action))}</option>`).join('');
+    $('taskTitle').value = parsed.titleSuggestion;
+    $('taskInstructions').value = parsed.instructionsSuggestion;
+    $('taskFeedback').value = parsed.feedback;
+    box.innerHTML = `<span class="suggestion">${esc(platformLabel(parsed.platform))}</span><span class="suggestion">${parsed.isPost ? t('postDetected') : t('profileWebsite')}</span><span class="suggestion">${esc(parsed.actions.map(actionLabel).join(' · '))}</span>`;
+    box.hidden = false;
+  } catch (error) {
+    box.innerHTML = `<span class="suggestion" style="border-color:rgba(251,113,133,.4);color:var(--red)">${esc(errorMessage(error.message))}</span>`;
+    box.hidden = false;
+  }
+}
+
+async function connectPhantom() {
+  const provider = window.phantom?.solana || (window.solana?.isPhantom ? window.solana : null);
+  if (!provider) { toast(t('phantomMissing')); return; }
+  try {
+    const result = await provider.connect();
+    $('withdrawAddress').value = result.publicKey.toString();
+    $('withdrawNetwork').value = 'solana';
+    toast(t('phantomConnected'));
+  } catch (error) { toast(t('phantomCancelled')); }
+}
+
+async function submitWithdrawal(event) {
+  event.preventDefault();
+  try {
+    const data = await api('/api/withdrawals', {method: 'POST', body: {
+      amount: Number($('withdrawAmount').value),
+      address: $('withdrawAddress').value,
+      network: $('withdrawNetwork').value
+    }});
+    toast(data.payoutsEnabled ? t('requestCreated') : t('withdrawalCreated'));
+    $('withdrawForm').reset();
+    await loadWallet();
+  } catch (error) { toast(errorMessage(error.message)); }
+}
+
+async function submitSupport(event) {
+  event.preventDefault();
+  const file = $('supportScreenshot').files[0];
+  try {
+    const screenshotData = file ? await compressScreenshot(file) : null;
+    const data = await api('/api/tickets', {method: 'POST', body: {
+      taskId: $('supportTask').value || null,
+      submissionId: $('supportSubmission').value || null,
+      message: $('supportMessage').value,
+      screenshotData
+    }});
+    toast(data.aiReview?.credited ? t('aiCredited') : t('supportSent'));
+    $('supportForm').reset();
+    await loadMe();
+    await loadTickets();
+    await loadWallet();
+  } catch (error) { toast(errorMessage(error.message)); }
+}
+
+async function createTask(event) {
+  event.preventDefault();
+  try {
+    const data = await api('/api/tasks', {method: 'POST', body: {
+      url: $('taskUrl').value,
+      action: $('taskAction').value,
+      rewardUsdc: Number($('taskReward').value),
+      durationSeconds: Number($('taskDuration').value),
+      title: $('taskTitle').value,
+      instructions: $('taskInstructions').value,
+      feedbackTemplate: $('taskFeedback').value
+    }});
+    toast(t('taskPublished', {title: data.task.title}));
+    $('taskForm').reset();
+    $('suggestions').hidden = true;
+    await loadTasks();
+    await loadAdmin();
+  } catch (error) { toast(errorMessage(error.message)); }
+}
+
+function switchTab(tab) {
+  state.activeTab = tab;
+  document.querySelectorAll('.tab').forEach(button => button.classList.toggle('active', button.dataset.tab === tab));
+  for (const name of ['tasks', 'wallet', 'support', 'owner']) {
+    $(`${name}View`).hidden = name !== tab;
+  }
+  $('appTitle').textContent = t(`tab${tab.charAt(0).toUpperCase()}${tab.slice(1)}`);
+  if (tab === 'wallet') loadWallet();
+  if (tab === 'support') loadTickets();
+  if (tab === 'owner') loadAdmin();
+}
+
+function refreshLanguage() {
+  applyTranslations();
+  if (state.me) {
+    renderAuth();
+    renderTasks();
+    renderSupportTasks();
+    renderAdmin();
+    loadWallet();
+    loadTickets();
+    $('appTitle').textContent = t(`tab${state.activeTab.charAt(0).toUpperCase()}${state.activeTab.slice(1)}`);
+  } else {
+    showWelcome();
+  }
+  if (state.config?.testMode) $('modeBadge').textContent = t('testMode');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const languageSelect = $('languageSelect');
+  let savedLanguage = 'en';
+  try { savedLanguage = localStorage.getItem('rewardsLanguage') || 'en'; } catch {}
+  languageSelect.value = savedLanguage === 'es' ? 'es' : 'en';
+  setLanguage(languageSelect.value);
+  applyTranslations();
+  languageSelect.addEventListener('change', () => {
+    setLanguage(languageSelect.value);
+    refreshLanguage();
+  });
+  document.querySelectorAll('.tab').forEach(button => button.addEventListener('click', () => switchTab(button.dataset.tab)));
+  $('devLoginForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    try {
+      await api('/api/auth/dev', {method: 'POST', body: {email: $('devEmail').value}});
+      await loadMe();
+    } catch (error) { toast(errorMessage(error.message)); }
+  });
+  $('claimForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    try {
+      await api('/api/owner/claim', {method: 'POST', body: {code: $('claimCode').value}});
+      toast(t('ownerClaimed'));
+      await loadMe();
+    } catch (error) { toast(errorMessage(error.message)); }
+  });
+  $('closeTaskModal').addEventListener('click', closeTaskModal);
+  $('submitTask').addEventListener('click', submitTask);
+  $('copyFeedback').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($('taskFeedback').value || state.task?.feedback_template || ''); toast(t('copied')); }
+    catch { toast(t('copyFailed')); }
+  });
+  $('proofScreenshot').addEventListener('change', async event => {
+    const file = event.target.files[0];
+    if (!file) { state.screenshotData = null; return; }
+    if (file.size > 8_000_000) { toast(t('screenshotTooLarge')); event.target.value = ''; return; }
+    state.screenshotData = await compressScreenshot(file);
+  });
+  $('supportScreenshot').addEventListener('change', () => {});
+  $('supportForm').addEventListener('submit', submitSupport);
+  $('withdrawForm').addEventListener('submit', submitWithdrawal);
+  $('xProfileForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    try {
+      const data = await api('/api/profile/x', {method: 'POST', body: {username: $('xUsername').value}});
+      state.me = data.user;
+      toast(t('xSaved'));
+    } catch (error) { toast(errorMessage(error.message)); }
+  });
+  $('connectPhantom').addEventListener('click', connectPhantom);
+  $('taskForm').addEventListener('submit', createTask);
+  $('taskUrl').addEventListener('input', () => { clearTimeout(state.parseTimer); state.parseTimer = setTimeout(parseOwnerLink, 500); });
+  $('refreshTasks').addEventListener('click', loadTasks);
+  $('refreshAdmin').addEventListener('click', loadAdmin);
+  window.addEventListener('scroll', () => {
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    state.scrollMax = Math.max(state.scrollMax, max > 0 ? Math.round((window.scrollY / max) * 100) : 0);
+  }, {passive: true});
+  init();
+});

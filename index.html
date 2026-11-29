@@ -3760,7 +3760,7 @@
         overscroll-behavior: contain;
       }
 
-      .top-actions .pill-btn:not(#learnBtn):not(#marketsBtn):not(#tradingDemoBtn):not(#liveTopBtn):not(#fairLaunchBtn):not(#sniperBtn):not(#walletBtn):not(#topThemeBtn):not(#topSettingsBtn) {
+      .top-actions .pill-btn:not(#learnBtn):not(#marketsBtn):not(#tradingDemoBtn):not(#liveTopBtn):not(#rewardsTopBtn):not(#fairLaunchBtn):not(#sniperBtn):not(#walletBtn):not(#topThemeBtn):not(#topSettingsBtn) {
         display: none;
       }
 
@@ -3769,7 +3769,8 @@
       }
 
       .top-actions #tradingDemoBtn,
-      .top-actions #liveTopBtn {
+      .top-actions #liveTopBtn,
+      .top-actions #rewardsTopBtn {
         display: block;
         order: -1;
         flex-shrink: 0;
@@ -4134,6 +4135,7 @@
       <div class="sidebar-footer">
         <button class="side-action" id="sideSignalsBtn" type="button"><span>↗</span><span>Pro Signals</span></button>
         <button class="side-action" id="sideLiveBtn" type="button"><span>◎</span><span>Live trading</span></button>
+        <button class="side-action" id="sideRewardsBtn" type="button"><span>✦</span><span>Jamd's Rewards</span></button>
         <button class="side-action" id="sideSniperBtn" type="button"><span>◎</span><span>Sniper</span></button>
         <button class="side-action" id="sideFuturesBtn" type="button"><span>⇅</span><span>Futures</span></button>
         <button class="side-action" id="sideAutomationBtn" type="button"><span>◷</span><span>Automation 24/7</span></button>
@@ -4167,6 +4169,7 @@
           <button class="pill-btn" id="marketsBtn" type="button">Markets</button>
           <button class="pill-btn" id="tradingDemoBtn" type="button">Trade</button>
           <button class="pill-btn" id="liveTopBtn" type="button" title="JamdDmaj Live trading">Live</button>
+          <button class="pill-btn" id="rewardsTopBtn" type="button" title="Jamd's Rewards">Rewards</button>
           <button class="pill-btn" id="fairLaunchBtn" type="button">Fair Launch</button>
             <a class="pill-btn" id="sniperBtn" href="/sniper.html">Sniper</a>
           <button class="pill-btn" id="walletBtn" type="button"><span data-wallet-button-label>Wallet</span></button>
@@ -5471,7 +5474,7 @@
       const MANAGED_STATUS_URL = `${WEB_APP_URL}api/status`;
       const MOBILE_OAUTH_URL = "jamddmaj://oauth";
       const MOBILE_GOOGLE_URL = "jamddmaj://google";
-      let APP_VERSION = "1.81.119";
+      let APP_VERSION = "1.81.120";
       const GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/JamdDmaj1/JamdDmaj/releases/latest";
       const DEFAULT_APK_URL = "https://github.com/JamdDmaj1/JamdDmaj/releases/latest/download/JamdDmaj-AI.apk";
       const BACKUP_API_URL = `${WEB_APP_URL}api/backup`;
@@ -15188,6 +15191,7 @@ async function fetchCryptoComparePrices() {
       const liveAppFrame = document.getElementById("liveAppFrame");
       function openLiveApp() {
         if (!liveAppShell || !liveAppFrame || !liveAppShell.hidden) return;
+        if (!$("rewardsAppShell").hidden) closeRewardsApp();
         liveAppFrame.src = new URL("/live.html?embedded=1", location.origin).href;
         liveAppShell.hidden = false;
         document.body.classList.add("live-app-open");
@@ -15208,10 +15212,30 @@ async function fetchCryptoComparePrices() {
         } catch {}
       }
       document.getElementById("sideLiveBtn").addEventListener("click", openLiveApp);
+      const rewardsAppShell = document.getElementById("rewardsAppShell");
+      const rewardsAppFrame = document.getElementById("rewardsAppFrame");
+      function openRewardsApp() {
+        if (!rewardsAppShell || !rewardsAppFrame || !rewardsAppShell.hidden) return;
+        if (!$("liveAppShell").hidden) closeLiveApp();
+        rewardsAppFrame.src = new URL("/rewards.html", location.origin).href;
+        rewardsAppShell.hidden = false;
+        document.body.classList.add("rewards-app-open");
+        document.getElementById("rewardsAppBack")?.focus();
+      }
+      function closeRewardsApp() {
+        if (!rewardsAppShell) return;
+        rewardsAppShell.hidden = true;
+        rewardsAppFrame.src = "about:blank";
+        document.body.classList.remove("rewards-app-open");
+        document.getElementById("rewardsTopBtn")?.focus();
+      }
+      document.getElementById("sideRewardsBtn")?.addEventListener("click", openRewardsApp);
+      document.getElementById("rewardsTopBtn")?.addEventListener("click", openRewardsApp);
+      document.getElementById("rewardsAppBack")?.addEventListener("click", closeRewardsApp);
       document.getElementById("liveTopBtn")?.addEventListener("click", openLiveApp);
       document.getElementById("liveAppBack")?.addEventListener("click", closeLiveApp);
       window.addEventListener("popstate", () => { if (liveAppShell && !liveAppShell.hidden) hideLiveApp(); });
-      window.addEventListener("keydown", event => { if (event.key === "Escape" && liveAppShell && !liveAppShell.hidden) closeLiveApp(); });
+      window.addEventListener("keydown", event => { if (event.key === "Escape") { if (liveAppShell && !liveAppShell.hidden) closeLiveApp(); if (rewardsAppShell && !rewardsAppShell.hidden) closeRewardsApp(); } });
       window.addEventListener("message", event => {
         if (event.origin === location.origin && event.data?.type === "jamddmaj-live-close") closeLiveApp();
       });
@@ -15948,8 +15972,20 @@ if (tgResult) {
   </header>
   <iframe class="live-app-frame" id="liveAppFrame" title="JamdDmaj Live" src="about:blank" allow="clipboard-read; clipboard-write"></iframe>
 </section>
+
+<style>
+  .rewards-app-shell { position: fixed; inset: 0; z-index: 2147483001; background: #070c14; }
+  .rewards-app-shell[hidden] { display: none !important; }
+  .rewards-app-frame { width: 100%; height: 100%; border: 0; background: #070c14; display: block; }
+  .rewards-app-back { position: fixed; left: 12px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 2147483002; border: 1px solid rgba(45,212,191,.45); background: rgba(8,18,30,.92); color: #e8f0f8; border-radius: 999px; min-height: 42px; padding: 0 14px; font: 800 .74rem Inter, system-ui, sans-serif; cursor: pointer; box-shadow: 0 12px 36px rgba(0,0,0,.35); }
+  body.rewards-app-open { overflow: hidden; }
+</style>
+<section class="rewards-app-shell" id="rewardsAppShell" hidden aria-label="Jamd's Rewards">
+  <iframe class="rewards-app-frame" id="rewardsAppFrame" title="Jamd's Rewards" src="about:blank"></iframe>
+  <button class="rewards-app-back" id="rewardsAppBack" type="button">← Back to app</button>
+</section>
 <script type="module" src="fair-launch-ui.js?v=1.38.27"></script>
-  <script type="module" src="wallet-login-ui.js?v=1.81.119"></script>
+  <script type="module" src="wallet-login-ui.js?v=1.81.120"></script>
   <script type="module" src="web-trial-ui.js"></script>
   <script type="module" src="jamd-credit-ui.js"></script>
   <script type="module" src="first-visit-ui.js"></script>
