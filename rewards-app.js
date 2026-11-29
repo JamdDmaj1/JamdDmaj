@@ -214,7 +214,9 @@ function returnToApp() {
 }
 
 window.addEventListener('message', async event => {
-  if (event.origin !== location.origin) return;
+  if (event.source !== window.parent) return;
+  const nativeOrigins = ['https://localhost', 'capacitor://localhost'];
+  if (event.origin !== location.origin && !nativeOrigins.includes(event.origin)) return;
   const data = event.data || {};
   if (data.type !== 'jamd-rewards-auth' || !data.token) return;
   const expected = localStorage.getItem('rewardsOAuthState') || '';
