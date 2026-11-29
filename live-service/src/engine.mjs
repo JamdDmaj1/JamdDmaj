@@ -238,7 +238,8 @@ export function startEngine({config, store, vault, vaultContext, fetchImpl = fet
       summary.observed = feed.observed;
       summary.eligible = signals.length;
       health.lastSignals = signals.slice(0, 5).map(signal => ({pair: signal.pair, side: signal.side, score: signal.score}));
-      health.lastRejected = feed.rejected.slice(0, 5);
+      const invalidLevels = feed.rejected.filter(item => item.reason === 'invalid price levels');
+      health.lastRejected = [...invalidLevels, ...feed.rejected.filter(item => item.reason !== 'invalid price levels')].slice(0, 5);
       const rows = store.connectedConnections().filter(row => {
         const permissions = row.permissions_json ? JSON.parse(row.permissions_json) : null;
         return (!config.betaMode || config.betaAllowlist.includes(row.account_hash))
