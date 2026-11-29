@@ -29,7 +29,9 @@ export default async function handler(request) {
     `Proof text: ${String(submission.proof_text || '').slice(0, 1000) || '(none)'}`,
     'Review the attached screenshot strictly.'
   ].join('\n');
-  const upstream = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+  let upstream;
+  try {
+    upstream = await fetch('https://openrouter.ai/api/v1/chat/completions', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -46,8 +48,12 @@ export default async function handler(request) {
         {role: 'user', content: [{type: 'text', text: userText}, {type: 'image_url', image_url: {url: imageDataUrl}}]}
       ]
     }),
-    signal: AbortSignal.timeout(20000)
-  });
+      signal: AbortSignal.timeout(15000)
+    });
+  } catch (error) {
+    console.error('REWARDS_VISION_FETCH_FAILED', error.message);
+    return Response.json({error: {code: 'vision_timeout', detail: error.message.slice(0, 160)}}, {status: 504});
+  }
   if (!upstream.ok) {
     const detail = await upstream.text().catch(() => '');
     console.error('REWARDS_VISION_UPSTREAM_FAILED', upstream.status, detail.slice(0, 300));
