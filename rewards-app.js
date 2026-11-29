@@ -4,6 +4,9 @@ const $ = id => document.getElementById(id);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch]));
 const money = value => Number(value || 0).toFixed(2) + ' USDC';
 const API_BASE = window.REWARDS_API_BASE || '';
+const EMBEDDED = window.self !== window.top;
+const NATIVE_EMBED = EMBEDDED && new URLSearchParams(location.search).get('native') === '1';
+const MOBILE_BROWSER = new URLSearchParams(location.search).get('mobile') === '1';
 const AUTH_BASE = API_BASE ? 'https://157-230-54-133.sslip.io/rewards-api' : '';
 const state = {
   config: null,
@@ -97,12 +100,14 @@ async function loadMe() {
       return;
     }
     await refreshAll();
+    updateMobileReturn();
   } else {
     showWelcome();
   }
 }
 
 function showWelcome() {
+  if ($('mobileReturn')) $('mobileReturn').hidden = true;
   $('welcome').hidden = false;
   $('app').hidden = true;
   $('authArea').innerHTML = '';
@@ -133,6 +138,10 @@ function renderAuth() {
 }
 
 async function loadGoogle() {
+  if (NATIVE_EMBED) {
+    renderGoogleButton();
+    return;
+  }
   if (window.google?.accounts?.id) {
     renderGoogleButton();
     return;
@@ -149,7 +158,15 @@ async function loadGoogle() {
 }
 
 function renderGoogleButton() {
-  if (!window.google?.accounts?.id || !state.config?.googleClientId || state.me) return;
+  if (state.me) return;
+  const host = $('googleButton');
+  if (!host) return;
+  if (NATIVE_EMBED) {
+    host.innerHTML = `<button class="button primary google-mobile" id="googleMobileButton" type="button">${esc(t('googleContinue'))}</button>`;
+    $('googleMobileButton').addEventListener('click', startMobileGoogle);
+    return;
+  }
+  if (!window.google?.accounts?.id || !state.config?.googleClientId) return;
   window.google.accounts.id.initialize({
     client_id: state.config.googleClientId,
     callback: async response => {
@@ -161,11 +178,51 @@ function renderGoogleButton() {
       }
     }
   });
-  const host = $('googleButton');
-  if (!host) return;
   host.innerHTML = '';
   window.google.accounts.id.renderButton(host, {theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', width: 260});
 }
+
+function startMobileGoogle() {
+  const state = (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
+  try { localStorage.setItem('rewardsOAuthState', state); } catch {}
+  const url = new URL(location.origin + '/rewards.html');
+  url.searchParams.set('mobile', '1');
+  url.searchParams.set('state', state);
+  if (NATIVE_EMBED && window.parent !== window) {
+    window.parent.postMessage({type: 'jamd-rewards-open-auth', url: url.href}, '*');
+  } else {
+    location.href = url.href;
+  }
+}
+
+function updateMobileReturn() {
+  const button = $('mobileReturn');
+  if (!button) return;
+  button.hidden = !(MOBILE_BROWSER && state.me);
+  button.textContent = t('returnToApp');
+  if (MOBILE_BROWSER && state.me && !state.mobileReturnAttempted) {
+    state.mobileReturnAttempted = true;
+    setTimeout(() => { if (!document.hidden) returnToApp(); }, 1200);
+  }
+}
+
+function returnToApp() {
+  const token = localStorage.getItem('rewardsToken') || '';
+  if (!token) { toast(t('authText')); return; }
+  const state = localStorage.getItem('rewardsOAuthState') || new URLSearchParams(location.search).get('state') || '';
+  location.href = `jamddmaj://rewards?token=${encodeURIComponent(token)}&state=${encodeURIComponent(state)}`;
+}
+
+window.addEventListener('message', async event => {
+  if (event.origin !== location.origin) return;
+  const data = event.data || {};
+  if (data.type !== 'jamd-rewards-auth' || !data.token) return;
+  const expected = localStorage.getItem('rewardsOAuthState') || '';
+  if (data.state && expected && data.state !== expected) { toast(t('authText')); return; }
+  localStorage.setItem('rewardsToken', data.token);
+  localStorage.removeItem('rewardsOAuthState');
+  try { await loadMe(); } catch (error) { toast(errorMessage(error.message)); }
+});
 
 async function refreshAll() {
   await Promise.all([loadTasks(), loadWallet(), loadTickets()]);
@@ -603,6 +660,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   $('connectPhantom').addEventListener('click', connectPhantom);
   $('taskForm').addEventListener('submit', createTask);
+  $('mobileReturn')?.addEventListener('click', returnToApp);
   $('vaultForm').addEventListener('submit', depositVault);
   $('taskUrl').addEventListener('input', () => { clearTimeout(state.parseTimer); state.parseTimer = setTimeout(parseOwnerLink, 500); });
   $('refreshTasks').addEventListener('click', loadTasks);

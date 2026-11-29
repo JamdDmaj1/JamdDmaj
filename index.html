@@ -5474,7 +5474,8 @@
       const MANAGED_STATUS_URL = `${WEB_APP_URL}api/status`;
       const MOBILE_OAUTH_URL = "jamddmaj://oauth";
       const MOBILE_GOOGLE_URL = "jamddmaj://google";
-      let APP_VERSION = "1.81.142";
+      const MOBILE_REWARDS_URL = "jamddmaj://rewards";
+      let APP_VERSION = "1.81.143";
       const GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/JamdDmaj1/JamdDmaj/releases/latest";
       const DEFAULT_APK_URL = "https://github.com/JamdDmaj1/JamdDmaj/releases/latest/download/JamdDmaj-AI.apk";
       const BACKUP_API_URL = `${WEB_APP_URL}api/backup`;
@@ -10985,8 +10986,31 @@ async function openAppUpdateDownload() {
         return true;
       }
 
+      function forwardRewardsAuth(token, state) {
+        if (!token) return;
+        const shell = document.getElementById("rewardsAppShell");
+        const frame = document.getElementById("rewardsAppFrame");
+        const send = () => {
+          try { frame?.contentWindow?.postMessage({type: "jamd-rewards-auth", token, state: state || ""}, "https://www.jamddmaj.com"); } catch {}
+        };
+        if (shell && !shell.hidden && frame?.contentWindow) send();
+        else {
+          openRewardsApp();
+          frame?.addEventListener("load", send, {once: true});
+          setTimeout(send, 1400);
+        }
+      }
+
       async function handleNativeOAuthUrl(url) {
         if (!url) return;
+        if (url.startsWith(MOBILE_REWARDS_URL)) {
+          const callback = new URL(url);
+          const token = callback.searchParams.get("token") || "";
+          const state = callback.searchParams.get("state") || "";
+          try { await getNativePlugin("Browser")?.close(); } catch {}
+          forwardRewardsAuth(token, state);
+          return;
+        }
         if (url.startsWith(MOBILE_GOOGLE_URL)) {
           const callback = new URL(url);
           const ticket = callback.searchParams.get("ticket");
@@ -15217,7 +15241,7 @@ async function fetchCryptoComparePrices() {
       function openRewardsApp() {
         if (!rewardsAppShell || !rewardsAppFrame || !rewardsAppShell.hidden) return;
         if (!document.getElementById("liveAppShell").hidden) closeLiveApp();
-        rewardsAppFrame.src = "https://www.jamddmaj.com/rewards.html";
+        rewardsAppFrame.src = `https://www.jamddmaj.com/rewards.html${window.Capacitor?.isNativePlatform?.() ? '?native=1' : ''}`;
         rewardsAppShell.hidden = false;
         document.body.classList.add("rewards-app-open");
         try { history.pushState({jamdRewards:true}, "", "#rewards"); } catch {}
@@ -15241,7 +15265,13 @@ async function fetchCryptoComparePrices() {
       window.addEventListener("popstate", closeRewardsOnHistoryChange, true);
       window.addEventListener("hashchange", closeRewardsOnHistoryChange, true);
       window.addEventListener("keydown", event => { if (event.key === "Escape") { if (liveAppShell && !liveAppShell.hidden) closeLiveApp(); if (rewardsAppShell && !rewardsAppShell.hidden) closeRewardsApp(); } });
-      window.addEventListener("message", event => {
+      window.addEventListener("message", async event => {
+        if (event.origin === "https://www.jamddmaj.com" && event.data?.type === "jamd-rewards-open-auth" && event.data.url) {
+          const browser = getNativePlugin("Browser");
+          if (browser) { try { await browser.open({url: event.data.url}); return; } catch {} }
+          window.open(event.data.url, "_blank", "noopener");
+          return;
+        }
         if (event.origin === location.origin && event.data?.type === "jamddmaj-live-close") closeLiveApp();
       });
       document.getElementById("sideSniperBtn")?.addEventListener("click", () => { location.href = "./sniper.html"; });
@@ -15990,7 +16020,7 @@ if (tgResult) {
   <button class="rewards-app-back" id="rewardsAppBack" type="button">← Back to app</button>
 </section>
 <script type="module" src="fair-launch-ui.js?v=1.38.27"></script>
-  <script type="module" src="wallet-login-ui.js?v=1.81.142"></script>
+  <script type="module" src="wallet-login-ui.js?v=1.81.143"></script>
   <script type="module" src="web-trial-ui.js"></script>
   <script type="module" src="jamd-credit-ui.js"></script>
   <script type="module" src="first-visit-ui.js"></script>
