@@ -40,7 +40,7 @@ export default async function handler(request) {
       'X-Title': "Jamd's Rewards"
     },
     body: JSON.stringify({
-      model: process.env.REWARDS_VISION_MODEL || 'google/gemini-3.8-flash',
+      model: process.env.REWARDS_VISION_MODEL || 'nvidia/nemotron-3.5-super-vl:free',
       temperature: 0,
       max_tokens: 300,
       messages: [
