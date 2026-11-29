@@ -356,12 +356,15 @@ async function refreshConnectionsQuietly() {
   if (!state.token || document.hidden) return;
   if (document.activeElement?.closest?.('#liveConnections')) return;
   try {
-    const [connections, health] = await Promise.all([
+    const [connections, positions, health] = await Promise.all([
       api('/live/connections'),
+      api('/live/positions'),
       fetch(API_BASE + '/live/health', {cache: 'no-store', signal: AbortSignal.timeout(15000)}).then(r => r.json()).catch(() => ({}))
     ]);
     state.connections = connections.connections || [];
+    state.positions = positions.positions || [];
     renderConnections();
+    renderPositions();
     renderEngineStatus(health);
   } catch {}
 }
