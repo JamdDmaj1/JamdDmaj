@@ -13,7 +13,7 @@ export default async function handler(request) {
   const body = await request.json().catch(() => ({}));
   const imageDataUrl = String(body.imageDataUrl || '');
   if (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(imageDataUrl) || imageDataUrl.length > 3_500_000) {
-    return Response.json({error: {code: 'invalid_image'}}, {status: 400});
+    return Response.json({error: {code: 'invalid_image', debug: {type: typeof body.imageDataUrl, length: imageDataUrl.length, keys: Object.keys(body)}}}, {status: 400});
   }
   const apiKey = process.env.OPENROUTER_API_KEY || '';
   if (!apiKey) return Response.json({error: {code: 'vision_not_configured'}}, {status: 503});
