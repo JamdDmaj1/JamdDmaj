@@ -30,12 +30,14 @@ function normalizeSignal(signal) {
   if (signal?.bitgetEligible === false) return null;
   if (signal?.status && signal.status !== 'OPEN') return null;
   if (!createdAt || Date.now() - createdAt > MAX_SIGNAL_AGE_MS) return null;
+  const entry = Number(signal.entry);
+  const tp = Number(signal.tp1 || signal.takeProfit);
+  const sl = Number(signal.sl || signal.stopLoss);
+  if (![entry, tp, sl].every(value => Number.isFinite(value) && value > 0)) return null;
   return {
     id: String(signal.id || `${pair}-${side}-${createdAt}`),
     pair, side, score, createdAt,
-    entry: Number(signal.entry) || null,
-    tp: Number(signal.tp1 || signal.takeProfit) || null,
-    sl: Number(signal.sl || signal.stopLoss) || null,
+    entry, tp, sl,
     category: String(signal.category || '')
   };
 }
@@ -88,6 +90,10 @@ function rejectionReason(signal, now) {
   if (signal?.bitgetEligible === false) return 'not Bitget-ready';
   if (signal?.status && signal.status !== 'OPEN') return 'not open';
   if (!createdAt || now - createdAt > MAX_SIGNAL_AGE_MS) return 'stale';
+  const entry = Number(signal.entry);
+  const tp = Number(signal.tp1 || signal.takeProfit);
+  const sl = Number(signal.sl || signal.stopLoss);
+  if (![entry, tp, sl].every(value => Number.isFinite(value) && value > 0)) return 'invalid price levels';
   return 'filtered';
 }
 
