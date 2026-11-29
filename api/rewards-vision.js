@@ -40,7 +40,7 @@ export default async function handler(request) {
       'X-Title': "Jamd's Rewards"
     },
     body: JSON.stringify({
-      model: process.env.REWARDS_VISION_MODEL || 'openai/gpt-4o-mini',
+      model: process.env.REWARDS_VISION_MODEL || 'google/gemini-3.8-flash',
       temperature: 0,
       max_tokens: 300,
       messages: [
