@@ -190,7 +190,7 @@ async function notifyTradeOpen(config, row, signal, market, placed) {
     `${market.symbol} ${String(signal.side).toUpperCase()}`,
     `Entry: ${placed.price}`,
     `Size: ${placed.amount}`,
-    `Leverage: ${row.leverage}×`,
+    `Leverage: ${placed.leverage || row.leverage}×`,
     `Margin: ${row.margin_usd} USDT`,
     `TP: ${signal.tp}`,
     `SL: ${signal.sl}`,
@@ -252,7 +252,7 @@ async function executeSignals({store, accountHash, row, exchange, positions, sig
       store.upsertPosition(accountHash, {
         connectionId: row.id, exchange: row.exchange, symbol: market.symbol, side: signal.side,
         amount: placed.amount, entry: placed.price, mark: placed.price,
-        leverage: row.leverage, marginUsd: row.margin_usd, protectionRoe: row.protection_roe,
+        leverage: placed.leverage || row.leverage, marginUsd: row.margin_usd, protectionRoe: row.protection_roe,
         tp: signal.tp, sl: signal.sl, status: 'OPEN', sourceSignal: signal.id,
         openedAt: Date.now(), raw: {orderId: placed.order?.id || null, score: signal.score}
       });

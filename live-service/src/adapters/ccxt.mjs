@@ -181,16 +181,19 @@ export async function marketPrice(exchange, symbol) {
 }
 
 export async function placeMarketOrder(exchange, {symbol, side, marginUsd, leverage, clientOrderId, takeProfit, stopLoss}) {
+  const requestedLeverage = Math.max(1, Number(leverage) || 1);
+  const maximumLeverage = Number(exchange.market(symbol)?.limits?.leverage?.max || 0);
+  const effectiveLeverage = maximumLeverage > 0 ? Math.min(requestedLeverage, maximumLeverage) : requestedLeverage;
   if (exchange.id === 'bitget') {
     const holdSide = String(side).toLowerCase() === 'short' ? 'short' : 'long';
-    await exchange.setLeverage(leverage, symbol, {marginCoin: 'USDT', holdSide});
+    await exchange.setLeverage(effectiveLeverage, symbol, {marginCoin: 'USDT', holdSide});
     try { await exchange.setMarginMode('isolated', symbol, {marginCoin: 'USDT'}); } catch {}
   } else {
     try { await exchange.setMarginMode('isolated', symbol); } catch {}
-    await exchange.setLeverage(leverage, symbol);
+    await exchange.setLeverage(effectiveLeverage, symbol);
   }
   const price = await marketPrice(exchange, symbol);
-  const notional = Number(marginUsd) * Number(leverage);
+  const notional = Number(marginUsd) * effectiveLeverage;
   if (!(notional > 0)) throw Object.assign(Error('LIVE_ORDER_SIZE_INVALID'), {status: 400});
   let amount = exchange.amountToPrecision(symbol, notional / price);
   amount = Number(amount);
@@ -218,7 +221,7 @@ export async function placeMarketOrder(exchange, {symbol, side, marginUsd, lever
   } else {
     order = await exchange.createOrder(symbol, 'market', orderSide, amount, undefined, { ...request, ...(hedged ? {hedged: true} : {}) });
   }
-  return {order, amount, price, notional, orderSide, clientOrderId, protected: tp > 0 && sl > 0};
+  return {order, amount, price, notional, orderSide, clientOrderId, leverage: effectiveLeverage, protected: tp > 0 && sl > 0};
 }
 
 export async function closeMarketPosition(exchange, {symbol, side, amount, clientOrderId}) {
