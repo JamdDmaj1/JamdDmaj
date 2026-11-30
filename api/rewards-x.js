@@ -11,7 +11,7 @@ async function bearerToken() {
   if (!clientId || !clientSecret) { tokenError = `X credentials missing (id ${clientId.length}, secret ${clientSecret.length})`; return ''; }
   const basic = btoa(`${clientId}:${clientSecret}`);
   const tokenUrl = 'https://api.x.com/2/oauth2/token';
-  const form = new URLSearchParams({grant_type: 'client_credentials', client_type: 'confidential'});
+  const form = new URLSearchParams({grant_type: 'client_credentials', client_type: 'confidential', scope: 'tweet.read users.read'});
   let response = await fetch(tokenUrl, {
     method: 'POST',
     headers: {Authorization: `Basic ${basic}`, 'Content-Type': 'application/x-www-form-urlencoded'},
@@ -20,7 +20,7 @@ async function bearerToken() {
   });
   let detail = response.ok ? '' : (await response.text().catch(() => '')).slice(0, 220);
   if (!response.ok && /client_secret/i.test(detail)) {
-    const fallback = new URLSearchParams({grant_type: 'client_credentials', client_id: clientId, client_secret: clientSecret, client_type: 'confidential'});
+    const fallback = new URLSearchParams({grant_type: 'client_credentials', client_id: clientId, client_secret: clientSecret, client_type: 'confidential', scope: 'tweet.read users.read'});
     response = await fetch(tokenUrl, {
       method: 'POST',
       headers: {'Content-Type': 'application/x-www-form-urlencoded'},
