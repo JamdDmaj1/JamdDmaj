@@ -41,6 +41,8 @@ export function loadConfig(env = process.env) {
     engineEnabled: String(env.JAMDDMAJ_LIVE_ENGINE_ENABLED || 'false').toLowerCase() === 'true',
     allowUnverifiedExchanges: String(env.JAMDDMAJ_LIVE_ALLOW_UNVERIFIED_EXCHANGES || 'false').toLowerCase() === 'true',
     allowNonReadySignals: String(env.JAMDDMAJ_LIVE_ALLOW_NON_READY_SIGNALS || 'false').toLowerCase() === 'true',
+    notifyUrl: String(env.JAMDDMAJ_LIVE_NOTIFY_URL || '').trim(),
+    notifySecret: String(env.JAMDDMAJ_LIVE_NOTIFY_SECRET || '').trim(),
     requestTimeoutMs: positiveInt(env.JAMDDMAJ_LIVE_REQUEST_TIMEOUT_MS, 15000, 'LIVE_REQUEST_TIMEOUT'),
     maxConnectionsPerUser: positiveInt(env.JAMDDMAJ_LIVE_MAX_CONNECTIONS, 8, 'LIVE_MAX_CONNECTIONS')
   });

@@ -178,7 +178,31 @@ async function manageExits({store, accountHash, row, exchange, positions}) {
   }
 }
 
-async function executeSignals({store, accountHash, row, exchange, positions, signals}) {
+async function notifyTradeOpen(config, row, signal, market, placed) {
+  if (!config.notifyUrl || !config.notifySecret) return;
+  const lines = [
+    '🚀 LIVE TRADE OPENED',
+    `${row.exchange.toUpperCase()} · ${row.label}`,
+    `${market.symbol} ${String(signal.side).toUpperCase()}`,
+    `Entry: ${placed.price}`,
+    `Size: ${placed.amount}`,
+    `Leverage: ${row.leverage}×`,
+    `Margin: ${row.margin_usd} USDT`,
+    `TP: ${signal.tp}`,
+    `SL: ${signal.sl}`,
+    `Score: ${signal.score}`
+  ];
+  try {
+    await fetch(config.notifyUrl, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'x-live-notify-secret': config.notifySecret},
+      body: JSON.stringify({text: lines.join('\n')}),
+      signal: AbortSignal.timeout(15000)
+    });
+  } catch {}
+}
+
+async function executeSignals({store, accountHash, row, exchange, positions, signals, config}) {
   const open = positions.length;
   if (open >= row.max_open) return 0;
   if (store.countOrdersSince(row.id, utcDayStart(Date.now())) >= row.max_trades_day) return 0;
@@ -213,6 +237,7 @@ async function executeSignals({store, accountHash, row, exchange, positions, sig
         tp: signal.tp, sl: signal.sl, status: 'OPEN', sourceSignal: signal.id,
         openedAt: Date.now(), raw: {orderId: placed.order?.id || null, score: signal.score}
       });
+      await notifyTradeOpen(config, row, signal, market, placed);
       return 1;
     } catch (error) {
       store.updateOrder(row.id, pending.id, 'FAILED', safeError(error));
@@ -265,7 +290,7 @@ export function startEngine({config, store, vault, vaultContext, fetchImpl = fet
             try { balance = normalizeBalance(await exchange.fetchBalance({type: 'swap'})); } catch {}
             await syncExchangePositions(store, row.account_hash, row, exchange, positions, balance);
             await manageExits({store, accountHash: row.account_hash, row, exchange, positions});
-            if (row.live_enabled === 1) summary.executed += await executeSignals({store, accountHash: row.account_hash, row, exchange, positions, signals});
+            if (row.live_enabled === 1) summary.executed += await executeSignals({store, accountHash: row.account_hash, row, exchange, positions, signals, config});
           } finally {
             try { await exchange.close(); } catch {}
           }
