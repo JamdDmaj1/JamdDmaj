@@ -136,6 +136,15 @@
   </section>
 </main>
 
+<dialog id="liveShareDialog" class="live-share-dialog">
+  <div class="live-share-dialog-inner">
+    <div class="live-share-dialog-head"><div><p class="live-kicker">SHARE POSITION</p><h2>Your trade image</h2></div><button class="live-share-close" id="liveShareClose" type="button" aria-label="Close">×</button></div>
+    <canvas id="liveShareCanvas" width="1200" height="675" aria-label="Live position share image"></canvas>
+    <p class="live-share-note" id="liveShareNote">Snapshot of the position. Unrealized PnL before fees and funding.</p>
+    <div class="live-share-link-row"><input id="liveShareUrl" type="text" readonly aria-label="Share link"><button class="live-button ghost" id="liveShareCopy" type="button">Copy link</button></div>
+    <div class="live-share-actions"><button class="live-button primary" id="liveShareDownload" type="button">Download PNG</button><button class="live-button secondary" id="liveShareImage" type="button" hidden>Share image</button></div>
+  </div>
+</dialog>
 <div class="live-toast" id="liveToast" role="status" hidden></div>
 <script type="module" src="/live.js"></script>
 </body>

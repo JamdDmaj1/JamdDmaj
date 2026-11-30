@@ -314,12 +314,112 @@ function renderPositions() {
   host.querySelectorAll('[data-share]').forEach(button => button.addEventListener('click', () => sharePosition(button.dataset.share)));
 }
 
+let liveShareBlob = null;
+let liveShareFilename = 'JamdDmaj-Live-trade.png';
+
+function liveSharePair(symbol) {
+  return String(symbol || '').replace(':USDT', '').replace('/USDT', ' / USDT').replace('/USD', ' / USD');
+}
+
+function drawLiveShareCard(position, url) {
+  const canvas = $('liveShareCanvas');
+  if (!canvas) throw new Error('Share canvas unavailable.');
+  const c = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const pnl = Number(position.unrealizedPnl || 0);
+  const accent = pnl >= 0 ? '#5eead4' : '#fb7185';
+  const gradient = c.createLinearGradient(0, 0, W, H);
+  gradient.addColorStop(0, '#07111f'); gradient.addColorStop(0.55, '#0b1b2d'); gradient.addColorStop(1, '#10283a');
+  c.fillStyle = gradient; c.fillRect(0, 0, W, H);
+  c.globalAlpha = 0.16; c.fillStyle = accent; c.beginPath(); c.arc(W - 110, 40, 300, 0, Math.PI * 2); c.fill(); c.globalAlpha = 1;
+  c.strokeStyle = 'rgba(148, 180, 205, .28)'; c.lineWidth = 2; c.strokeRect(28, 28, W - 56, H - 56);
+  const text = (value, x, y, size, color = '#e8f1fb', weight = '600', max = W - 120) => {
+    c.fillStyle = color; c.font = weight + ' ' + size + 'px Inter, system-ui, sans-serif';
+    let current = size; while (c.measureText(value).width > max && current > 15) { current -= 1; c.font = weight + ' ' + current + 'px Inter, system-ui, sans-serif'; }
+    c.fillText(value, x, y);
+  };
+  text('JamdDmaj', 64, 92, 34, '#5eead4', '800');
+  text('LIVE  ·  SHARED POSITION', 64, 122, 15, '#93a7bd', '700');
+  text(liveSharePair(position.symbol), 64, 220, 54, '#e8f1fb', '800');
+  text(String(position.side || '').toUpperCase(), 64, 262, 24, accent, '800');
+  text((pnl >= 0 ? '+' : '') + money(pnl) + ' USDT', 64, 370, 78, accent, '800');
+  text('UNREALIZED PNL', 64, 402, 16, '#93a7bd', '700');
+  const items = [
+    ['ENTRY', price(position.entry)],
+    ['MARK', price(position.mark)],
+    ['LEVERAGE', String(position.leverage || '—') + '×'],
+    ['MARGIN', money(position.marginUsd) + ' USDT'],
+    ['TP', price(position.tp)],
+    ['SL', price(position.sl)]
+  ];
+  const startX = 64, startY = 458, boxW = 168, boxH = 74, gap = 12;
+  items.forEach((item, index) => {
+    const x = startX + index * (boxW + gap), y = startY;
+    c.fillStyle = 'rgba(255,255,255,.045)'; c.fillRect(x, y, boxW, boxH);
+    c.strokeStyle = 'rgba(148,180,205,.22)'; c.strokeRect(x, y, boxW, boxH);
+    text(item[0], x + 14, y + 25, 12, '#93a7bd', '800', boxW - 28);
+    text(item[1], x + 14, y + 55, 21, '#e8f1fb', '800', boxW - 28);
+  });
+  text('Snapshot of an open position. Unrealized PnL before fees and funding.', 64, H - 78, 15, '#93a7bd', '500', W - 300);
+  text('jamddmaj.com/live', 64, H - 48, 17, '#5eead4', '800');
+  text('BETA', W - 126, H - 48, 15, '#fbbf24', '800', 70);
+  return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('PNG export failed.')), 'image/png'));
+}
+
+async function openLiveShareDialog(position, url) {
+  const dialog = $('liveShareDialog');
+  if (!dialog || !position) return;
+  liveShareBlob = await drawLiveShareCard(position, url);
+  liveShareFilename = 'JamdDmaj-Live-' + String(position.symbol || 'trade').replace(/[^A-Za-z0-9]+/g, '-').replace(/-+$/g, '') + '.png';
+  $('liveShareUrl').value = url;
+  $('liveShareNote').textContent = 'Snapshot of ' + liveSharePair(position.symbol) + ' · unrealized PnL before fees and funding.';
+  $('liveShareImage').hidden = !(navigator.share && navigator.canShare);
+  if (dialog.showModal) dialog.showModal(); else dialog.setAttribute('open', '');
+}
+
+function closeLiveShareDialog() {
+  const dialog = $('liveShareDialog');
+  if (dialog?.open) dialog.close();
+  liveShareBlob = null;
+}
+
+async function copyLiveShareUrl() {
+  const url = $('liveShareUrl')?.value || '';
+  if (url && navigator.clipboard?.writeText) await navigator.clipboard.writeText(url);
+  toast(url ? 'Share link copied.' : 'Share link unavailable.', !url);
+}
+
+async function downloadLiveShareImage() {
+  if (!liveShareBlob) return;
+  const url = URL.createObjectURL(liveShareBlob);
+  const link = document.createElement('a');
+  link.href = url; link.download = liveShareFilename;
+  document.body.appendChild(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+async function shareLiveImage() {
+  if (!liveShareBlob || !navigator.share) return;
+  const file = new File([liveShareBlob], liveShareFilename, {type: 'image/png'});
+  if (navigator.canShare && !navigator.canShare({files: [file]})) { toast('Image sharing is not available on this device.', true); return; }
+  try { await navigator.share({files: [file], title: 'JamdDmaj Live trade'}); }
+  catch (error) { if (error.name !== 'AbortError') toast(error.message, true); }
+}
+
+$('liveShareClose')?.addEventListener('click', closeLiveShareDialog);
+$('liveShareCopy')?.addEventListener('click', copyLiveShareUrl);
+$('liveShareDownload')?.addEventListener('click', downloadLiveShareImage);
+$('liveShareImage')?.addEventListener('click', shareLiveImage);
+$('liveShareDialog')?.addEventListener('close', () => { liveShareBlob = null; });
+
 async function sharePosition(id) {
   try {
     const result = await api(`/live/positions/${id}/share`, {method: 'POST'});
     const url = result?.share?.url || '';
-    if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(url);
-    toast(url ? 'Share link copied.' : 'Share link created.');
+    const position = state.positions.find(item => item.id === id);
+    if (!url) throw new Error('Share link could not be created.');
+    await openLiveShareDialog(position, url);
+    toast('Share image ready.');
   } catch (error) {
     toast(error.message, true);
   }

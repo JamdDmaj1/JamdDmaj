@@ -172,3 +172,17 @@ a { color: var(--mint); text-decoration: none; }
 
 html.live-embedded .live-header { display: none; }
 html.live-embedded .live-main { padding-top: 12px; }
+
+/* Live position share image */
+.live-share-dialog { width: min(920px, calc(100vw - 28px)); max-height: calc(100vh - 28px); padding: 0; border: 1px solid #2b4359; border-radius: 18px; background: #0b1420; color: var(--text); overflow: auto; }
+.live-share-dialog::backdrop { background: rgba(2, 6, 12, .78); backdrop-filter: blur(5px); }
+.live-share-dialog-inner { padding: 20px; }
+.live-share-dialog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.live-share-dialog-head h2 { margin: 4px 0 0; font-size: 1.35rem; letter-spacing: -.02em; }
+.live-share-close { border: 1px solid var(--line); background: var(--panel-2); color: var(--text); border-radius: 10px; width: 38px; height: 38px; font-size: 1.4rem; line-height: 1; cursor: pointer; }
+#liveShareCanvas { display: block; width: 100%; height: auto; border-radius: 14px; border: 1px solid #243b52; background: #07111f; }
+.live-share-note { margin: 10px 0; color: var(--muted); font-size: .75rem; }
+.live-share-link-row { display: flex; gap: 8px; margin: 12px 0; }
+.live-share-link-row input { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #07111f; color: var(--muted); font: inherit; font-size: .8rem; }
+.live-share-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 560px) { .live-share-dialog-inner { padding: 14px; } .live-share-link-row { flex-direction: column; } }
