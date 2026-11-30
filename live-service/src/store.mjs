@@ -242,10 +242,10 @@ export function openStore(path, {now = Date.now} = {}) {
       return db.prepare(`SELECT c.*, g.margin_usd,g.leverage,g.max_open,g.protection_roe,
         g.daily_loss_usd,g.max_trades_day,g.live_enabled,g.live_enabled_at
         FROM connections c JOIN configs g ON g.connection_id=c.id
-        WHERE c.status='connected' ORDER BY c.created_at ASC`).all();
+        WHERE c.status IN ('connected','error') ORDER BY c.created_at ASC`).all();
     },
     countOrdersSince(connectionId, since) {
-      return db.prepare('SELECT COUNT(*) AS count FROM orders WHERE connection_id=? AND created_at>=?')
+      return db.prepare("SELECT COUNT(*) AS count FROM orders WHERE connection_id=? AND created_at>=? AND status<>'FAILED'")
         .get(connectionId, since).count;
     },
     realizedPnlSince(connectionId, since) {

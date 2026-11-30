@@ -181,22 +181,33 @@ export async function marketPrice(exchange, symbol) {
 }
 
 export async function placeMarketOrder(exchange, {symbol, side, marginUsd, leverage, clientOrderId, takeProfit, stopLoss}) {
-  try { await exchange.setMarginMode('isolated', symbol); } catch {}
-  await exchange.setLeverage(leverage, symbol);
+  if (exchange.id === 'bitget') {
+    const holdSide = String(side).toLowerCase() === 'short' ? 'short' : 'long';
+    await exchange.setLeverage(leverage, symbol, {marginCoin: 'USDT', holdSide});
+    try { await exchange.setMarginMode('isolated', symbol, {marginCoin: 'USDT'}); } catch {}
+  } else {
+    try { await exchange.setMarginMode('isolated', symbol); } catch {}
+    await exchange.setLeverage(leverage, symbol);
+  }
   const price = await marketPrice(exchange, symbol);
   const notional = Number(marginUsd) * Number(leverage);
   if (!(notional > 0)) throw Object.assign(Error('LIVE_ORDER_SIZE_INVALID'), {status: 400});
   let amount = exchange.amountToPrecision(symbol, notional / price);
   amount = Number(amount);
+  const minimumAmount = Number(exchange.market(symbol)?.limits?.amount?.min || 0);
+  if (minimumAmount > 0 && amount < minimumAmount) {
+    throw Object.assign(Error(`LIVE_ORDER_BELOW_MINIMUM: ${symbol} amount ${amount} < ${minimumAmount}`), {code: 'LIVE_ORDER_BELOW_MINIMUM', status: 409});
+  }
   if (!(amount > 0)) throw Object.assign(Error('LIVE_ORDER_SIZE_INVALID'), {status: 400});
   const orderSide = String(side).toLowerCase() === 'short' ? 'sell' : 'buy';
   const request = {clientOrderId};
   let order;
   const tp = Number(takeProfit) || 0, sl = Number(stopLoss) || 0;
+  const hedged = exchange.id === 'bitget';
   if (tp > 0 && sl > 0 && typeof exchange.createOrderWithTakeProfitAndStopLoss === 'function') {
     try {
       order = await exchange.createOrderWithTakeProfitAndStopLoss(symbol, 'market', orderSide, amount, undefined, tp, sl, {
-        ...request, takeProfitType: 'market', stopLossType: 'market'
+        ...request, takeProfitType: 'market', stopLossType: 'market', ...(hedged ? {hedged: true} : {})
       });
     } catch (error) {
       // The entry itself has not been submitted when the bracket request is
@@ -205,7 +216,7 @@ export async function placeMarketOrder(exchange, {symbol, side, marginUsd, lever
       throw error;
     }
   } else {
-    order = await exchange.createOrder(symbol, 'market', orderSide, amount, undefined, request);
+    order = await exchange.createOrder(symbol, 'market', orderSide, amount, undefined, { ...request, ...(hedged ? {hedged: true} : {}) });
   }
   return {order, amount, price, notional, orderSide, clientOrderId, protected: tp > 0 && sl > 0};
 }
@@ -213,8 +224,8 @@ export async function placeMarketOrder(exchange, {symbol, side, marginUsd, lever
 export async function closeMarketPosition(exchange, {symbol, side, amount, clientOrderId}) {
   const closeSide = String(side).toLowerCase() === 'long' ? 'sell' : 'buy';
   const order = await exchange.createOrder(symbol, 'market', closeSide, amount, undefined, {
-    reduceOnly: true,
-    clientOrderId
+    reduceOnly: true, clientOrderId,
+    ...(exchange.id === 'bitget' ? {hedged: true} : {})
   });
   return order;
 }

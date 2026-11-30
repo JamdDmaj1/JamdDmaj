@@ -20,14 +20,14 @@ function direction(side) {
   return String(side || '').toLowerCase() === 'short' ? -1 : 1;
 }
 
-function normalizeSignal(signal) {
+function normalizeSignal(signal, allowNonReady = false) {
   const pair = String(signal?.pair || signal?.symbol || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   const side = String(signal?.side || '').toLowerCase();
   const score = Number(signal?.score);
   const createdAt = timestamp(signal?.createdAt || signal?.publishedAt);
   if (!pair || !['long', 'short'].includes(side)) return null;
   if (!Number.isFinite(score) || score < MIN_SCORE) return null;
-  if (signal?.bitgetEligible === false) return null;
+  if (!allowNonReady && signal?.bitgetEligible === false) return null;
   if (signal?.status && signal.status !== 'OPEN') return null;
   if (!createdAt || Date.now() - createdAt > MAX_SIGNAL_AGE_MS) return null;
   const entry = Number(signal.entry);
@@ -59,13 +59,13 @@ async function fetchSignals({config, fetchImpl, now}) {
   const signals = [];
   const rejected = [];
   for (const raw of rows) {
-    const signal = normalizeSignal(raw);
+    const signal = normalizeSignal(raw, config.allowNonReadySignals === true);
     if (!signal) {
       rejected.push({
         pair: String(raw?.pair || raw?.symbol || '').slice(0, 30),
         side: String(raw?.side || '').slice(0, 8),
         score: Number(raw?.score) || 0,
-        reason: rejectionReason(raw, now())
+        reason: rejectionReason(raw, now(), config.allowNonReadySignals === true)
       });
       continue;
     }
@@ -77,17 +77,18 @@ async function fetchSignals({config, fetchImpl, now}) {
     seen.add(signal.id);
     signals.push(signal);
   }
+  signals.sort((a, b) => b.score - a.score);
   return {signals, observed: rows.length, rejected: rejected.slice(0, 20)};
 }
 
-function rejectionReason(signal, now) {
+function rejectionReason(signal, now, allowNonReady = false) {
   const pair = String(signal?.pair || signal?.symbol || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   const side = String(signal?.side || '').toLowerCase();
   const score = Number(signal?.score);
   const createdAt = timestamp(signal?.createdAt || signal?.publishedAt);
   if (!pair || !['long', 'short'].includes(side)) return 'invalid signal';
   if (!Number.isFinite(score) || score < MIN_SCORE) return 'score below 12';
-  if (signal?.bitgetEligible === false) return 'not Bitget-ready';
+  if (!allowNonReady && signal?.bitgetEligible === false) return 'not Bitget-ready';
   if (signal?.status && signal.status !== 'OPEN') return 'not open';
   if (!createdAt || now - createdAt > MAX_SIGNAL_AGE_MS) return 'stale';
   const entry = Number(signal.entry);
@@ -215,6 +216,7 @@ async function executeSignals({store, accountHash, row, exchange, positions, sig
       return 1;
     } catch (error) {
       store.updateOrder(row.id, pending.id, 'FAILED', safeError(error));
+      if (error?.code === 'LIVE_ORDER_BELOW_MINIMUM' || /LIVE_ORDER_BELOW_MINIMUM|minimum amount precision/i.test(String(error?.message || ''))) continue;
       throw error;
     }
   }
