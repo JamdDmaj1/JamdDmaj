@@ -30,6 +30,7 @@ function normalizeSignal(signal, allowNonReady = false) {
   if (!allowNonReady && signal?.bitgetEligible === false) return null;
   if (signal?.status && signal.status !== 'OPEN') return null;
   if (!createdAt || Date.now() - createdAt > MAX_SIGNAL_AGE_MS) return null;
+  if (signal?.learning?.blocked === true || signal?.learning?.executionAllowed === false) return null;
   const entry = Number(signal.entry);
   const tp = Number(signal.tp1 || signal.takeProfit);
   const sl = Number(signal.sl || signal.stopLoss);
@@ -91,6 +92,7 @@ function rejectionReason(signal, now, allowNonReady = false) {
   if (!allowNonReady && signal?.bitgetEligible === false) return 'not Bitget-ready';
   if (signal?.status && signal.status !== 'OPEN') return 'not open';
   if (!createdAt || now - createdAt > MAX_SIGNAL_AGE_MS) return 'stale';
+  if (signal?.learning?.blocked === true || signal?.learning?.executionAllowed === false) return 'blocked by daily learn';
   const entry = Number(signal.entry);
   const tp = Number(signal.tp1 || signal.takeProfit);
   const sl = Number(signal.sl || signal.stopLoss);

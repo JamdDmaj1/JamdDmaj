@@ -180,3 +180,9 @@ input:focus, select:focus, textarea:focus { outline: 1px solid var(--line-strong
 .history-row p { margin: 4px 0 0; color: var(--text); font-size: .82rem; }
 .history-type { color: var(--teal); font-size: .68rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
 @media (max-width: 760px) { .owner-stats { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+
+.tab-badge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 6px; border-radius: 999px; background: var(--teal); color: #04111a; font-size: .65rem; font-weight: 900; }
+.notify-toggle { display: flex !important; align-items: center; gap: 9px; padding-top: 26px; }
+.notify-toggle input { width: 18px !important; height: 18px; accent-color: var(--teal); }
+.notify-toggle span { text-transform: none; letter-spacing: 0; font-size: .84rem; color: var(--text); }
+@media (max-width: 640px) { .notify-toggle { padding-top: 4px; } }

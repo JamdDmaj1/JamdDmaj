@@ -55,6 +55,7 @@
       <nav class="tabs" aria-label="Rewards sections">
         <button class="tab active" data-tab="tasks" type="button" data-i18n="tabTasks">Tasks</button>
         <button class="tab" data-tab="wallet" type="button" data-i18n="tabWallet">Wallet</button>
+        <button class="tab" data-tab="alerts" type="button"><span data-i18n="tabAlerts">Alerts</span><span class="tab-badge" id="alertsBadge" hidden>0</span></button>
         <button class="tab" data-tab="support" type="button" data-i18n="tabSupport">Support</button>
         <button class="tab owner-only" data-tab="owner" type="button" data-i18n="tabOwner" hidden>Owner</button>
       </nav>
@@ -95,6 +96,35 @@
         <div id="ledgerList" class="list"></div>
         <h3 data-i18n="withdrawalsTitle">Withdrawal requests</h3>
         <div id="withdrawalList" class="list"></div>
+      </section>
+
+      <section id="alertsView" class="view" hidden>
+        <div class="view-head"><div><h2 data-i18n="alertsTitle">Notifications</h2><p data-i18n="alertsText">Choose how you want to hear about new reward tasks.</p></div><button class="button ghost" id="refreshNotifications" type="button" data-i18n="refresh">Refresh</button></div>
+        <article class="panel">
+          <form id="notificationPrefsForm">
+            <label class="notify-toggle"><input id="notifyInApp" type="checkbox" checked><span data-i18n="notifyInApp">In-app notifications</span></label>
+            <div class="form-grid">
+              <label><span data-i18n="notifyEmail">Email</span><input id="notifyEmail" type="email" autocomplete="email"></label>
+              <label class="notify-toggle"><input id="notifyEmailEnabled" type="checkbox"><span data-i18n="enableEmail">Send by email</span></label>
+            </div>
+            <div class="form-grid">
+              <label><span data-i18n="notifyTelegram">Telegram chat ID</span><input id="notifyTelegramChatId" type="text" placeholder="123456789"></label>
+              <label class="notify-toggle"><input id="notifyTelegramEnabled" type="checkbox"><span data-i18n="enableTelegram">Send by Telegram</span></label>
+            </div>
+            <div class="form-grid">
+              <label><span data-i18n="notifyWhatsapp">WhatsApp number</span><input id="notifyWhatsappNumber" type="tel" placeholder="+1 555 000 0000"></label>
+              <label class="notify-toggle"><input id="notifyWhatsappEnabled" type="checkbox"><span data-i18n="enableWhatsapp">Send by WhatsApp</span></label>
+            </div>
+            <div class="form-grid">
+              <label><span data-i18n="notifyX">X username</span><input id="notifyXUsername" type="text" maxlength="16" placeholder="@yourhandle"></label>
+              <label class="notify-toggle"><input id="notifyXEnabled" type="checkbox"><span data-i18n="enableX">Send by X</span></label>
+            </div>
+            <button class="button primary" type="submit" data-i18n="savePreferences">Save notification preferences</button>
+          </form>
+          <p class="fine" data-i18n="notificationProviderNote">In-app alerts work now. Email, Telegram, WhatsApp and X need their provider/API connection before external delivery starts.</p>
+        </article>
+        <h3 data-i18n="recentNotifications">Recent notifications</h3>
+        <div id="notificationList" class="list"></div>
       </section>
 
       <section id="supportView" class="view" hidden>

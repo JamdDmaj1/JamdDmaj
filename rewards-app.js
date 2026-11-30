@@ -12,6 +12,9 @@ const state = {
   config: null,
   me: null,
   tasks: [],
+  notifications: [],
+  notificationPrefs: null,
+  notificationUnread: 0,
   wallet: null,
   tickets: [],
   submissions: [],
@@ -231,8 +234,72 @@ window.addEventListener('message', async event => {
 });
 
 async function refreshAll() {
-  await Promise.all([loadTasks(), loadWallet(), loadTickets()]);
+  await Promise.all([loadTasks(), loadWallet(), loadTickets(), loadNotifications()]);
   if (state.isOwner) await loadAdmin();
+}
+
+async function loadNotifications(showNew = false) {
+  try {
+    const data = await api('/api/notifications');
+    const previous = state.notificationUnread;
+    state.notifications = data.notifications || [];
+    state.notificationPrefs = data.preferences || null;
+    state.notificationUnread = Number(data.unread || 0);
+    renderNotificationPreferences();
+    renderNotifications();
+    if (showNew && state.notificationUnread > previous && previous >= 0) toast(t('newTaskNotification'));
+  } catch (error) {
+    if (error.status !== 403) toast(errorMessage(error.message));
+  }
+}
+
+function renderNotifications() {
+  const badge = $('alertsBadge');
+  if (badge) {
+    badge.hidden = state.notificationUnread <= 0;
+    badge.textContent = String(Math.min(99, state.notificationUnread));
+  }
+  const host = $('notificationList');
+  if (!host) return;
+  host.innerHTML = state.notifications.length ? state.notifications.map(item => `<div class="row notification-row"><div><strong>${esc(item.title)}</strong><small>${new Date(item.created_at).toLocaleString()}</small><p>${esc(item.body)}</p></div>${item.read_at ? '' : `<span class="badge">${t('newBadge')}</span>`}</div>`).join('') : `<p class="empty">${t('noNotifications')}</p>`;
+}
+
+function renderNotificationPreferences() {
+  const prefs = state.notificationPrefs;
+  if (!prefs) return;
+  if ($('notifyInApp')) $('notifyInApp').checked = prefs.inApp !== false;
+  if ($('notifyEmail')) $('notifyEmail').value = prefs.email || '';
+  if ($('notifyEmailEnabled')) $('notifyEmailEnabled').checked = prefs.emailEnabled === true;
+  if ($('notifyTelegramChatId')) $('notifyTelegramChatId').value = prefs.telegramChatId || '';
+  if ($('notifyTelegramEnabled')) $('notifyTelegramEnabled').checked = prefs.telegramEnabled === true;
+  if ($('notifyWhatsappNumber')) $('notifyWhatsappNumber').value = prefs.whatsappNumber || '';
+  if ($('notifyWhatsappEnabled')) $('notifyWhatsappEnabled').checked = prefs.whatsappEnabled === true;
+  if ($('notifyXUsername')) $('notifyXUsername').value = prefs.xUsername || state.me?.xUsername || '';
+  if ($('notifyXEnabled')) $('notifyXEnabled').checked = prefs.xEnabled === true;
+}
+
+async function saveNotificationPreferences(event) {
+  event.preventDefault();
+  try {
+    await api('/api/notifications/preferences', {method: 'POST', body: {
+      inApp: $('notifyInApp').checked,
+      email: $('notifyEmail').value,
+      emailEnabled: $('notifyEmailEnabled').checked,
+      telegramChatId: $('notifyTelegramChatId').value,
+      telegramEnabled: $('notifyTelegramEnabled').checked,
+      whatsappNumber: $('notifyWhatsappNumber').value,
+      whatsappEnabled: $('notifyWhatsappEnabled').checked,
+      xUsername: $('notifyXUsername').value,
+      xEnabled: $('notifyXEnabled').checked
+    }});
+    toast(t('preferencesSaved'));
+    await loadNotifications();
+  } catch (error) { toast(errorMessage(error.message)); }
+}
+
+async function markNotificationsRead() {
+  if (!state.notificationUnread) return;
+  try { await api('/api/notifications/read', {method: 'POST'}); state.notificationUnread = 0; state.notifications = state.notifications.map(item => ({...item, read_at: item.read_at || Date.now()})); renderNotifications(); } catch {}
 }
 
 async function loadTasks() {
@@ -604,11 +671,12 @@ async function createTask(event) {
 function switchTab(tab) {
   state.activeTab = tab;
   document.querySelectorAll('.tab').forEach(button => button.classList.toggle('active', button.dataset.tab === tab));
-  for (const name of ['tasks', 'wallet', 'support', 'owner']) {
+  for (const name of ['tasks', 'wallet', 'alerts', 'support', 'owner']) {
     $(`${name}View`).hidden = name !== tab;
   }
   $('appTitle').textContent = t(`tab${tab.charAt(0).toUpperCase()}${tab.slice(1)}`);
   if (tab === 'wallet') loadWallet();
+  if (tab === 'alerts') { loadNotifications(); markNotificationsRead(); }
   if (tab === 'support') loadTickets();
   if (tab === 'owner') loadAdmin();
 }
@@ -682,6 +750,9 @@ document.addEventListener('DOMContentLoaded', () => {
   $('connectPhantom').addEventListener('click', connectPhantom);
   $('taskForm').addEventListener('submit', createTask);
   $('mobileReturn')?.addEventListener('click', returnToApp);
+  $('notificationPrefsForm')?.addEventListener('submit', saveNotificationPreferences);
+  $('refreshNotifications')?.addEventListener('click', () => loadNotifications(true));
+  setInterval(() => { if (state.me && !document.hidden) loadNotifications(true); }, 60000);
   $('vaultForm').addEventListener('submit', depositVault);
   $('taskUrl').addEventListener('input', () => { clearTimeout(state.parseTimer); state.parseTimer = setTimeout(parseOwnerLink, 500); });
   $('refreshTasks').addEventListener('click', loadTasks);
