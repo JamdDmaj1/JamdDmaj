@@ -331,6 +331,16 @@ function urlBase64ToUint8Array(value) {
   return bytes;
 }
 
+async function connectTelegram() {
+  try {
+    const data = await api('/api/notifications/telegram/code', {method: 'POST'});
+    const opened = window.open(data.deepLink, '_blank', 'noopener');
+    if (!opened) toast(data.deepLink);
+    toast(t('telegramOpen'));
+    setTimeout(() => loadNotifications(), 7000);
+  } catch (error) { toast(errorMessage(error.message)); }
+}
+
 async function updatePushState() {
   const enable = $('enablePush');
   const disable = $('disablePush');
@@ -890,6 +900,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('connectPhantom').addEventListener('click', connectPhantom);
   $('taskForm').addEventListener('submit', createTask);
   $('mobileReturn')?.addEventListener('click', returnToApp);
+  $('connectTelegram')?.addEventListener('click', connectTelegram);
   $('enablePush')?.addEventListener('click', enablePush);
   $('disablePush')?.addEventListener('click', disablePush);
   $('notificationPrefsForm')?.addEventListener('submit', saveNotificationPreferences);

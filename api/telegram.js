@@ -113,6 +113,32 @@ export default async function handler(request) {
   }
 }
 
+async function handleRewardsTelegramLink(update) {
+  const message = update?.message || null;
+  const chat = message?.chat || null;
+  const text = String(message?.text || '').trim();
+  if (!message || chat?.type !== 'private') return;
+  const match = text.match(/^\/start(?:@[A-Za-z0-9_]+)?\s+([a-f0-9]{32})$/i);
+  if (!match) return;
+  const token = String(process.env.TELEGRAM_BOT_TOKEN || '').trim();
+  const secret = String(process.env.REWARDS_PROXY_SECRET || '').trim();
+  const linkApi = String(process.env.REWARDS_LINK_API || 'https://157-230-54-133.sslip.io/rewards-api/api/notifications/telegram/link').trim();
+  if (!token || !secret) return;
+  try {
+    const response = await fetch(linkApi, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'x-rewards-proxy-secret': secret},
+      body: JSON.stringify({code: match[1], chatId: String(chat.id)}),
+      signal: AbortSignal.timeout(12000)
+    });
+    if (!response.ok) {
+      await sendTelegram(token, String(chat.id), 'That Rewards link expired or was already used. Generate a new one in Rewards → Alerts.');
+      return;
+    }
+    await sendTelegram(token, String(chat.id), '✅ Rewards notifications connected. You will receive new task alerts here.');
+  } catch {}
+}
+
 const TELEGRAM_RESULTS_KEY = "jamd:telegram:group:results";
 const TELEGRAM_WINNER_PATTERN = /(TP1|TP2|TP3|\bWIN\b|GANAD|PROFIT|✅)/i;
 async function recordTelegramUpdate(update) {
