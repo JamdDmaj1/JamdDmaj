@@ -15,6 +15,7 @@ export default async function handler(request) {
 
   const method = request.method;
   const body = ['GET', 'HEAD'].includes(method) ? undefined : await request.text();
+  if (body !== undefined) headers.set('content-length', String(new TextEncoder().encode(body).length));
   let upstream;
   try {
     upstream = await fetch(targetUrl, {
