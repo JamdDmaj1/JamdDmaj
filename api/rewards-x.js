@@ -19,7 +19,7 @@ async function bearerToken() {
     signal: AbortSignal.timeout(12000)
   });
   let detail = response.ok ? '' : (await response.text().catch(() => '')).slice(0, 220);
-  if (!response.ok && /client_secret/i.test(detail)) {
+  if (!response.ok) {
     const fallback = new URLSearchParams({grant_type: 'client_credentials', client_id: clientId, client_secret: clientSecret, client_type: 'confidential', scope: 'tweet.read users.read'});
     response = await fetch(tokenUrl, {
       method: 'POST',
