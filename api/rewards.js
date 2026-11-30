@@ -1,3 +1,5 @@
+import https from 'node:https';
+
 export const config = {api: {bodyParser: false}};
 
 function readBody(request) {
@@ -15,43 +17,47 @@ export default async function handler(request, response) {
   const suffix = String(url.searchParams.get('path') || '').replace(/^\/+/, '');
   const target = new URL(`https://157-230-54-133.sslip.io/rewards-api/${suffix}`);
 
-  const headers = new Headers();
+  const headers = {};
   for (const [key, value] of Object.entries(request.headers)) {
-    if (['host', 'content-length', 'connection', 'transfer-encoding'].includes(key.toLowerCase())) continue;
-    if (Array.isArray(value)) headers.set(key, value.join(', '));
-    else if (value !== undefined) headers.set(key, String(value));
+    const lower = key.toLowerCase();
+    if (['host', 'content-length', 'connection', 'transfer-encoding', 'expect'].includes(lower)) continue;
+    if (Array.isArray(value)) headers[lower] = value.join(', ');
+    else if (value !== undefined) headers[lower] = String(value);
   }
   const country = request.headers['x-vercel-ip-country'] || request.headers['cf-ipcountry'] || '';
-  if (country) headers.set('x-rewards-country', String(country));
-  headers.set('x-rewards-proxy', 'vercel');
-  if (process.env.REWARDS_PROXY_SECRET) headers.set('x-rewards-proxy-secret', process.env.REWARDS_PROXY_SECRET);
+  if (country) headers['x-rewards-country'] = String(country);
+  headers['x-rewards-proxy'] = 'vercel';
+  if (process.env.REWARDS_PROXY_SECRET) headers['x-rewards-proxy-secret'] = process.env.REWARDS_PROXY_SECRET;
 
   const method = request.method || 'GET';
-  const body = ['GET', 'HEAD'].includes(method) ? undefined : await readBody(request);
-  if (body !== undefined) headers.set('content-length', String(body.length));
+  const body = ['GET', 'HEAD'].includes(method) ? null : await readBody(request);
+  if (body) headers['content-length'] = String(body.length);
 
-  let upstream;
-  try {
-    upstream = await fetch(target, {method, headers, body, redirect: 'manual', signal: AbortSignal.timeout(20000)});
-  } catch {
+  const upstream = await new Promise((resolve, reject) => {
+    const outgoing = https.request(target, {method, headers, timeout: 20000}, incoming => {
+      const chunks = [];
+      incoming.on('data', chunk => chunks.push(chunk));
+      incoming.on('end', () => resolve({status: incoming.statusCode || 502, headers: incoming.headers, body: Buffer.concat(chunks)}));
+      incoming.on('error', reject);
+    });
+    outgoing.on('timeout', () => outgoing.destroy(new Error('rewards_upstream_timeout')));
+    outgoing.on('error', reject);
+    if (body) outgoing.write(body);
+    outgoing.end();
+  }).catch(() => null);
+
+  if (!upstream) {
     response.statusCode = 502;
     response.setHeader('content-type', 'application/json');
     response.end(JSON.stringify({error: {code: 'rewards_upstream_unavailable'}}));
     return;
   }
 
-  for (const [key, value] of upstream.headers.entries()) {
+  for (const [key, value] of Object.entries(upstream.headers)) {
     if (['connection', 'content-encoding', 'content-length', 'transfer-encoding'].includes(key.toLowerCase())) continue;
-    response.setHeader(key, value);
+    if (value !== undefined) response.setHeader(key, value);
   }
-  if (typeof upstream.headers.getSetCookie === 'function') {
-    const cookies = upstream.headers.getSetCookie();
-    if (cookies.length) response.setHeader('set-cookie', cookies);
-  }
-
-  const payload = Buffer.from(await upstream.arrayBuffer());
-  const status = upstream.status >= 200 && upstream.status <= 599 ? upstream.status : 200;
-  response.statusCode = status;
-  response.setHeader('content-length', String(payload.length));
-  response.end(payload);
+  response.statusCode = upstream.status;
+  response.setHeader('content-length', String(upstream.body.length));
+  response.end(upstream.body);
 }
