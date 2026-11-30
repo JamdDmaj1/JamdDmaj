@@ -9,7 +9,7 @@ async function bearerToken() {
   const clientSecret = process.env.X_CLIENT_SECRET || '';
   if (!clientId || !clientSecret) return '';
   const basic = btoa(`${clientId}:${clientSecret}`);
-  const response = await fetch('https://api.x.com/oauth2/token', {
+  const response = await fetch('https://api.x.com/2/oauth2/token', {
     method: 'POST',
     headers: {Authorization: `Basic ${basic}`, 'Content-Type': 'application/x-www-form-urlencoded'},
     body: 'grant_type=client_credentials',
