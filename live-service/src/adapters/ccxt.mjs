@@ -68,6 +68,17 @@ export async function inspectKeyPermissions(exchange, definition) {
       const data = result?.data || result || {};
       return {checked: true, withdrawals: data.enableWithdrawals === true, trading: data.enableFutures === true, reading: data.enableReading !== false};
     }
+    if (id === 'bitget') {
+      const result = await exchange.private_spot_get_v2_spot_account_info();
+      const authorities = Array.isArray(result?.data?.authorities) ? result.data.authorities.map(String) : [];
+      return {
+        checked: true,
+        withdrawals: authorities.includes('wwow'),
+        trading: ['coow', 'cpow', 'stow', 'smow', 'ttow'].some(value => authorities.includes(value)),
+        reading: true,
+        authorities
+      };
+    }
     if (id === 'bybit') {
       const result = await exchange.privateGetV5UserQueryApi();
       const data = result?.result || result?.data?.result || {};
