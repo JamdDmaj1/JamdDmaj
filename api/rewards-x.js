@@ -9,9 +9,9 @@ async function bearerToken() {
   const clientId = String(process.env.X_CLIENT_ID || '').trim();
   const clientSecret = String(process.env.X_CLIENT_SECRET || '').trim();
   if (!clientId || !clientSecret) { tokenError = `X credentials missing (id ${clientId.length}, secret ${clientSecret.length})`; return ''; }
-  const basic = btoa(`${clientId}:${clientSecret}`);
+  const basic = btoa(`${encodeURIComponent(clientId)}:${encodeURIComponent(clientSecret)}`);
   const tokenUrl = 'https://api.x.com/2/oauth2/token';
-  const form = new URLSearchParams({grant_type: 'client_credentials', client_type: 'confidential', scope: 'tweet.read users.read'});
+  const form = new URLSearchParams({grant_type: 'client_credentials', client_type: 'confidential', scope: 'tweet.read users.read', client_id: clientId, client_secret: clientSecret});
   let response = await fetch(tokenUrl, {
     method: 'POST',
     headers: {Authorization: `Basic ${basic}`, 'Content-Type': 'application/x-www-form-urlencoded'},
