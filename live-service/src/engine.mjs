@@ -221,7 +221,7 @@ async function executeSignals({store, accountHash, row, exchange, positions, sig
     return 0;
   }
   const ordersToday = store.countOrdersSince(row.id, utcDayStart(Date.now()));
-  if (ordersToday >= row.max_trades_day) {
+  if (Number(row.max_trades_day) > 0 && ordersToday >= row.max_trades_day) {
     summary.blocked = 'MAX_TRADES_DAY';
     return 0;
   }
