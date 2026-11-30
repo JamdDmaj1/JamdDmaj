@@ -24,6 +24,7 @@ const state = {
   submission: null,
   timer: null,
   startedAt: 0,
+  linkOpenedAt: 0,
   elapsed: 0,
   duration: 30,
   screenshotData: null,
@@ -264,6 +265,29 @@ function renderNotifications() {
   host.innerHTML = state.notifications.length ? state.notifications.map(item => `<div class="row notification-row"><div><strong>${esc(item.title)}</strong><small>${new Date(item.created_at).toLocaleString()}</small><p>${esc(item.body)}</p></div>${item.read_at ? '' : `<span class="badge">${t('newBadge')}</span>`}</div>`).join('') : `<p class="empty">${t('noNotifications')}</p>`;
 }
 
+const PHONE_COUNTRIES = [['1','United States / Canada'],['7','Russia'],['20','Egypt'],['27','South Africa'],['30','Greece'],['31','Netherlands'],['32','Belgium'],['33','France'],['34','Spain'],['39','Italy'],['44','United Kingdom'],['49','Germany'],['51','Peru'],['52','Mexico'],['53','Cuba'],['54','Argentina'],['55','Brazil'],['56','Chile'],['57','Colombia'],['58','Venezuela'],['60','Malaysia'],['61','Australia'],['62','Indonesia'],['63','Philippines'],['64','New Zealand'],['65','Singapore'],['66','Thailand'],['81','Japan'],['82','South Korea'],['84','Vietnam'],['86','China'],['90','Türkiye'],['91','India'],['351','Portugal'],['353','Ireland'],['380','Ukraine'],['502','Guatemala'],['503','El Salvador'],['504','Honduras'],['505','Nicaragua'],['506','Costa Rica'],['507','Panama'],['591','Bolivia'],['593','Ecuador'],['595','Paraguay'],['598','Uruguay'],['971','United Arab Emirates']].sort((a,b)=>b[0].length-a[0].length);
+function detectPhone(value) {
+  let digits = String(value || '').trim().replace(/[^\d+]/g, '');
+  if (!digits) return {valid: false, country: '', code: ''};
+  if (digits.startsWith('00')) digits = '+' + digits.slice(2);
+  if (!digits.startsWith('+') && digits.length === 10) digits = '+1' + digits;
+  if (!digits.startsWith('+') && digits.length === 11 && digits.startsWith('1')) digits = '+' + digits;
+  if (!digits.startsWith('+')) return {valid: false, country: '', code: ''};
+  const body = digits.slice(1);
+  if (!/^\d{7,15}$/.test(body)) return {valid: false, country: '', code: ''};
+  const found = PHONE_COUNTRIES.find(([code]) => body.startsWith(code));
+  if (!found) return {valid: false, country: '', code: ''};
+  return {valid: true, e164: '+' + body, country: found[1], code: '+' + found[0]};
+}
+function renderWhatsappCountry() {
+  const node = $('notifyWhatsappCountry');
+  if (!node) return;
+  const value = $('notifyWhatsappNumber').value;
+  if (!value.trim()) { node.textContent = ''; return; }
+  const detected = detectPhone(value);
+  node.textContent = detected.valid ? detected.country + ' · ' + detected.code : t('phoneInvalid');
+}
+
 function renderNotificationPreferences() {
   const prefs = state.notificationPrefs;
   if (!prefs) return;
@@ -273,6 +297,7 @@ function renderNotificationPreferences() {
   if ($('notifyTelegramChatId')) $('notifyTelegramChatId').value = prefs.telegramChatId || '';
   if ($('notifyTelegramEnabled')) $('notifyTelegramEnabled').checked = prefs.telegramEnabled === true;
   if ($('notifyWhatsappNumber')) $('notifyWhatsappNumber').value = prefs.whatsappNumber || '';
+  if ($('notifyWhatsappCountry')) $('notifyWhatsappCountry').textContent = prefs.whatsappCountry ? prefs.whatsappCountry + (detectPhone(prefs.whatsappNumber).code ? ' · ' + detectPhone(prefs.whatsappNumber).code : '') : '';
   if ($('notifyWhatsappEnabled')) $('notifyWhatsappEnabled').checked = prefs.whatsappEnabled === true;
   if ($('notifyXUsername')) $('notifyXUsername').value = prefs.xUsername || state.me?.xUsername || '';
   if ($('notifyXEnabled')) $('notifyXEnabled').checked = prefs.xEnabled === true;
@@ -369,10 +394,23 @@ async function openTask(taskId) {
   try {
     const data = await api(`/api/tasks/${task.id}/start`, {method: 'POST'});
     state.submission = data.submission;
-    state.startedAt = Number(data.submission.startedAt);
+    state.linkOpenedAt = Number(data.submission.linkOpenedAt) || 0;
+    state.startedAt = state.linkOpenedAt;
     state.elapsed = 0;
     state.duration = Math.max(1, Number(task.duration_seconds) || 30, ...(task.actions || []).map(item => Number(item.durationSeconds) || 0));
     renderTaskModal();
+  } catch (error) {
+    toast(errorMessage(error.message));
+  }
+}
+
+async function markLinkOpened() {
+  if (!state.submission || state.linkOpenedAt) return;
+  try {
+    const data = await api(`/api/submissions/${state.submission.id}/link-opened`, {method: 'POST'});
+    state.linkOpenedAt = Number(data.linkOpenedAt) || Date.now();
+    state.startedAt = state.linkOpenedAt;
+    startTimer();
   } catch (error) {
     toast(errorMessage(error.message));
   }
@@ -400,14 +438,33 @@ function renderTaskModal() {
   startTimer();
 }
 
+function updateSubmitState() {
+  const task = state.task;
+  if (!task) return;
+  const actions = task.actions || [{action: task.action, durationSeconds: task.duration_seconds}];
+  const needsTimer = actions.some(item => ['visit', 'scroll', 'watch', 'feedback'].includes(item.action));
+  const ready = Boolean(state.linkOpenedAt) && (!needsTimer || state.elapsed >= state.duration);
+  if ($('submitTask')) $('submitTask').disabled = !ready;
+}
+
 function startTimer() {
   clearInterval(state.timer);
-  state.timer = setInterval(() => {
+  if (!state.linkOpenedAt) {
+    state.elapsed = 0;
+    if ($('timerText')) $('timerText').textContent = t('openLinkToStart');
+    if ($('timerFill')) $('timerFill').style.width = '0%';
+    updateSubmitState();
+    return;
+  }
+  const tick = () => {
     state.elapsed = Math.max(0, Math.floor((Date.now() - state.startedAt) / 1000));
     const remaining = Math.max(0, state.duration - state.elapsed);
     $('timerText').textContent = remaining ? t('secondsLeft', {seconds: remaining}) : t('timeComplete');
     $('timerFill').style.width = `${Math.min(100, (state.elapsed / state.duration) * 100)}%`;
-  }, 500);
+    updateSubmitState();
+  };
+  tick();
+  state.timer = setInterval(tick, 500);
 }
 
 function closeTaskModal() {
@@ -415,11 +472,13 @@ function closeTaskModal() {
   $('taskModal').hidden = true;
   state.task = null;
   state.submission = null;
+  state.linkOpenedAt = 0;
   state.screenshotData = null;
 }
 
 async function submitTask() {
   if (!state.task || !state.submission) return;
+  if (!state.linkOpenedAt) { toast(t('openLinkFirst')); return; }
   const task = state.task;
   const elapsed = Math.max(state.elapsed, Math.floor((Date.now() - state.startedAt) / 1000));
   const manual = task.verification_type === 'manual_proof';
@@ -725,6 +784,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (error) { toast(errorMessage(error.message)); }
   });
   $('closeTaskModal').addEventListener('click', closeTaskModal);
+  $('modalLink').addEventListener('click', () => { if (!state.linkOpenedAt) void markLinkOpened(); });
   $('submitTask').addEventListener('click', submitTask);
   $('copyFeedback').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText($('taskFeedback').value || state.task?.feedback_template || ''); toast(t('copied')); }
@@ -751,6 +811,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('taskForm').addEventListener('submit', createTask);
   $('mobileReturn')?.addEventListener('click', returnToApp);
   $('notificationPrefsForm')?.addEventListener('submit', saveNotificationPreferences);
+  $('notifyWhatsappNumber')?.addEventListener('input', renderWhatsappCountry);
   $('refreshNotifications')?.addEventListener('click', () => loadNotifications(true));
   setInterval(() => { if (state.me && !document.hidden) loadNotifications(true); }, 60000);
   $('vaultForm').addEventListener('submit', depositVault);
