@@ -519,7 +519,7 @@ function renderAdmin() {
   if ($('ownerStats')) {
     $('ownerStats').innerHTML = [
       {label: t('statLogins'), value: Number(stats.totalLogins || 0), note: t('statLoginsToday', {count: Number(stats.loginsToday || 0)})},
-      {label: t('statOnline'), value: Number(stats.activeUsers || 0), note: t('statSessions', {count: Number(stats.activeSessions || 0)})},
+      {label: t('statOnline'), value: Number(stats.activeUsers || 0), note: t('statUniqueHint')},
       {label: t('statUsers'), value: Number(stats.totalUsers || 0), note: t('statTasks', {count: Number(stats.totalTasks || 0)})},
       {label: t('statPaid'), value: money(stats.paidRewardsUsdc || 0), note: t('statPayments', {count: Number(stats.paidRewardsCount || 0)})}
     ].map(item => `<div class="owner-stat"><span>${esc(item.label)}</span><strong>${esc(String(item.value))}</strong><small>${esc(item.note)}</small></div>`).join('');
