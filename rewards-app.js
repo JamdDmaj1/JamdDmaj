@@ -371,7 +371,10 @@ async function enablePush() {
     if (!state.config?.pushPublicKey) throw Error('push_not_configured');
     const permission = await Notification.requestPermission();
     if (permission !== 'granted') { status.textContent = t('pushDenied'); return; }
-    const registration = await navigator.serviceWorker.register('/rewards-sw.js', {scope: '/'});
+    await navigator.serviceWorker.register('/rewards-sw.js', {scope: '/'});
+    await navigator.serviceWorker.ready;
+    const registration = await navigator.serviceWorker.getRegistration('/rewards-sw.js');
+    if (!registration?.active) throw Error('push_worker_not_active');
     const existing = await registration.pushManager.getSubscription();
     const subscription = existing || await registration.pushManager.subscribe({
       userVisibleOnly: true,
