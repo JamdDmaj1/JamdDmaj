@@ -6,17 +6,30 @@ let tokenError = '';
 
 async function bearerToken() {
   if (cachedToken && Date.now() < cachedUntil) return cachedToken;
-  const clientId = process.env.X_CLIENT_ID || '';
-  const clientSecret = process.env.X_CLIENT_SECRET || '';
+  const clientId = String(process.env.X_CLIENT_ID || '').trim();
+  const clientSecret = String(process.env.X_CLIENT_SECRET || '').trim();
   if (!clientId || !clientSecret) { tokenError = `X credentials missing (id ${clientId.length}, secret ${clientSecret.length})`; return ''; }
   const basic = btoa(`${clientId}:${clientSecret}`);
-  const response = await fetch('https://api.x.com/2/oauth2/token', {
+  const tokenUrl = 'https://api.x.com/2/oauth2/token';
+  const form = new URLSearchParams({grant_type: 'client_credentials'});
+  let response = await fetch(tokenUrl, {
     method: 'POST',
     headers: {Authorization: `Basic ${basic}`, 'Content-Type': 'application/x-www-form-urlencoded'},
-    body: 'grant_type=client_credentials',
+    body: form.toString(),
     signal: AbortSignal.timeout(12000)
   });
-  if (!response.ok) { tokenError = `X token HTTP ${response.status}: ${(await response.text().catch(() => '')).slice(0, 160)}`; return ''; }
+  let detail = response.ok ? '' : (await response.text().catch(() => '')).slice(0, 220);
+  if (!response.ok && /client_secret/i.test(detail)) {
+    const fallback = new URLSearchParams({grant_type: 'client_credentials', client_id: clientId, client_secret: clientSecret});
+    response = await fetch(tokenUrl, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+      body: fallback.toString(),
+      signal: AbortSignal.timeout(12000)
+    });
+    detail = response.ok ? '' : (await response.text().catch(() => '')).slice(0, 220);
+  }
+  if (!response.ok) { tokenError = `X token HTTP ${response.status} (id ${clientId.length}, secret ${clientSecret.length}): ${detail}`; return ''; }
   const payload = await response.json().catch(() => ({}));
   if (!payload.access_token) { tokenError = 'X token response had no access_token'; return ''; }
   cachedToken = payload.access_token;
