@@ -264,6 +264,11 @@ export function openStore(path, {now = Date.now} = {}) {
         AND side=? AND status IN ('OPEN','CLOSING') ORDER BY opened_at DESC LIMIT 1`)
         .get(accountHash, connectionId, symbol, side);
     },
+    closeOrderForSignal(connectionId, signalId, status = 'CLOSED') {
+      if (!signalId) return 0;
+      return db.prepare(`UPDATE orders SET status=?,error=NULL,updated_at=? WHERE connection_id=? AND signal_id=?
+        AND status IN ('PENDING','OPEN')`).run(status, nowMs(now), connectionId, signalId).changes;
+    },
     updateOrder(connectionId, id, status, error = null) {
       const result = db.prepare('UPDATE orders SET status=?,error=?,updated_at=? WHERE connection_id=? AND id=?')
         .run(status, error, nowMs(now), connectionId, id);
