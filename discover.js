@@ -35,7 +35,7 @@
     walletText:"Select your wallet in Assets to receive, review swaps or send supported Solana tokens. Public-address viewing does not grant signing authority; the server-custodied bot wallet is separate.",
     safetyText:"Review token, amount, destination and costs before approving. External-wallet keys stay in the wallet; the dedicated automation wallet uses separate server custody and explicit consent.",
     safeOneTitle:"Separate wallet permissions",safeOneText:"Google sign-in identifies your account; it does not import keys or activate trading.",
-    nowText:"AI chat, Learn and market research. Bot wallet swaps cover SOL, USDC, USDT, cbBTC, AVAX, JUP, RAY, JitoSOL, BONK and PEPE; manual futures need a reviewed confirmation and automation stays gated by limits and explicit authorization. Google sign-in protects an encrypted Sync ID; Telegram backup sign-in ships and activates with the bot domain."
+    nowText:"AI chat, Learn and market research. Bot wallet swaps cover SOL, USDC, USDT, cbBTC, AVAX, JUP, RAY, JitoSOL, BONK and PEPE; manual futures need a reviewed confirmation and automation stays gated by limits and explicit authorization. Rewards alerts can be delivered by browser push, email or Telegram. Google sign-in protects an encrypted Sync ID; Telegram backup sign-in ships and activates with the bot domain."
   });
   Object.assign(catalogs.es, {
     releaseLabel:"Descubre la nueva experiencia",heroTitle:"Tu mundo cripto. Todo conectado.",heroText:"Pregunta con IA, investiga el mercado y gestiona operaciones Solana compatibles. Una identidad, con permisos claros para cada espacio.",

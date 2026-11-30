@@ -74,6 +74,7 @@ async function init() {
     $('modeBadge').textContent = state.config.testMode ? t('testMode') : 'BETA';
     if (state.config.testMode) $('modeBadge').hidden = false;
     await loadMe();
+    void updatePushState();
   } catch (error) {
     toast(errorMessage(error.message));
   }
@@ -319,6 +320,82 @@ async function saveNotificationPreferences(event) {
     }});
     toast(t('preferencesSaved'));
     await loadNotifications();
+  } catch (error) { toast(errorMessage(error.message)); }
+}
+
+function urlBase64ToUint8Array(value) {
+  const padding = '='.repeat((4 - value.length % 4) % 4);
+  const raw = atob((value + padding).replace(/-/g, '+').replace(/_/g, '/'));
+  const bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i += 1) bytes[i] = raw.charCodeAt(i);
+  return bytes;
+}
+
+async function updatePushState() {
+  const enable = $('enablePush');
+  const disable = $('disablePush');
+  const status = $('pushStatus');
+  if (!enable || !status) return;
+  enable.hidden = false;
+  disable.hidden = true;
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+    enable.hidden = true;
+    status.textContent = t('pushUnsupported');
+    return;
+  }
+  if (!state.config?.pushPublicKey) {
+    enable.hidden = true;
+    status.textContent = t('pushUnavailable');
+    return;
+  }
+  try {
+    const registration = await navigator.serviceWorker.getRegistration('/rewards-sw.js');
+    const subscription = await registration?.pushManager?.getSubscription();
+    if (subscription) {
+      enable.hidden = true;
+      disable.hidden = false;
+      status.textContent = t('pushEnabled');
+    } else if (Notification.permission === 'denied') {
+      status.textContent = t('pushDenied');
+    } else {
+      status.textContent = t('pushNotEnabled');
+    }
+  } catch {
+    status.textContent = t('pushUnavailable');
+  }
+}
+
+async function enablePush() {
+  const status = $('pushStatus');
+  try {
+    if (!state.config?.pushPublicKey) throw Error('push_not_configured');
+    const permission = await Notification.requestPermission();
+    if (permission !== 'granted') { status.textContent = t('pushDenied'); return; }
+    const registration = await navigator.serviceWorker.register('/rewards-sw.js', {scope: '/'});
+    const existing = await registration.pushManager.getSubscription();
+    const subscription = existing || await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(state.config.pushPublicKey)
+    });
+    await api('/api/push/subscribe', {method: 'POST', body: {subscription: subscription.toJSON()}});
+    await updatePushState();
+    toast(t('pushEnabled'));
+  } catch (error) {
+    if (status) status.textContent = errorMessage(error.message);
+    toast(errorMessage(error.message));
+  }
+}
+
+async function disablePush() {
+  try {
+    const registration = await navigator.serviceWorker.getRegistration('/rewards-sw.js');
+    const subscription = await registration?.pushManager?.getSubscription();
+    if (subscription) {
+      await api('/api/push/unsubscribe', {method: 'POST', body: {endpoint: subscription.endpoint}}).catch(() => {});
+      await subscription.unsubscribe();
+    }
+    await updatePushState();
+    toast(t('pushDisabled'));
   } catch (error) { toast(errorMessage(error.message)); }
 }
 
@@ -810,6 +887,8 @@ document.addEventListener('DOMContentLoaded', () => {
   $('connectPhantom').addEventListener('click', connectPhantom);
   $('taskForm').addEventListener('submit', createTask);
   $('mobileReturn')?.addEventListener('click', returnToApp);
+  $('enablePush')?.addEventListener('click', enablePush);
+  $('disablePush')?.addEventListener('click', disablePush);
   $('notificationPrefsForm')?.addEventListener('submit', saveNotificationPreferences);
   $('notifyWhatsappNumber')?.addEventListener('input', renderWhatsappCountry);
   $('refreshNotifications')?.addEventListener('click', () => loadNotifications(true));

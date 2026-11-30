@@ -101,6 +101,13 @@
       <section id="alertsView" class="view" hidden>
         <div class="view-head"><div><h2 data-i18n="alertsTitle">Notifications</h2><p data-i18n="alertsText">Choose how you want to hear about new reward tasks.</p></div><button class="button ghost" id="refreshNotifications" type="button" data-i18n="refresh">Refresh</button></div>
         <article class="panel">
+          <h3 data-i18n="pushTitle">Push notifications</h3>
+          <p data-i18n="pushText">Receive task alerts even when the Rewards website or app is closed. This uses your browser/PWA notification service.</p>
+          <button class="button ghost" id="enablePush" type="button" data-i18n="enablePush">Enable push on this device</button>
+          <button class="button ghost" id="disablePush" type="button" data-i18n="disablePush" hidden>Disable push on this device</button>
+          <p class="fine" id="pushStatus" role="status"></p>
+        </article>
+        <article class="panel">
           <form id="notificationPrefsForm">
             <label class="notify-toggle"><input id="notifyInApp" type="checkbox" checked><span data-i18n="notifyInApp">In-app notifications</span></label>
             <div class="form-grid">

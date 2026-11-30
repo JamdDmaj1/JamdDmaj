@@ -11,6 +11,7 @@ const assets = [
   "rewards.css",
   "rewards-app.js",
   "rewards-i18n.js",
+  "rewards-sw.js",
   "live.css",
   "live.js",
   "404.html",
