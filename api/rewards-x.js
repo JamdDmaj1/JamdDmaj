@@ -2,12 +2,13 @@ export const config = { runtime: 'edge' };
 
 let cachedToken = null;
 let cachedUntil = 0;
+let tokenError = '';
 
 async function bearerToken() {
   if (cachedToken && Date.now() < cachedUntil) return cachedToken;
   const clientId = process.env.X_CLIENT_ID || '';
   const clientSecret = process.env.X_CLIENT_SECRET || '';
-  if (!clientId || !clientSecret) return '';
+  if (!clientId || !clientSecret) { tokenError = `X credentials missing (id ${clientId.length}, secret ${clientSecret.length})`; return ''; }
   const basic = btoa(`${clientId}:${clientSecret}`);
   const response = await fetch('https://api.x.com/2/oauth2/token', {
     method: 'POST',
@@ -15,9 +16,9 @@ async function bearerToken() {
     body: 'grant_type=client_credentials',
     signal: AbortSignal.timeout(12000)
   });
-  if (!response.ok) return '';
+  if (!response.ok) { tokenError = `X token HTTP ${response.status}: ${(await response.text().catch(() => '')).slice(0, 160)}`; return ''; }
   const payload = await response.json().catch(() => ({}));
-  if (!payload.access_token) return '';
+  if (!payload.access_token) { tokenError = 'X token response had no access_token'; return ''; }
   cachedToken = payload.access_token;
   cachedUntil = Date.now() + Math.max(60, Number(payload.expires_in || 3600) - 60) * 1000;
   return cachedToken;
@@ -46,7 +47,7 @@ export default async function handler(request) {
     return Response.json({status: 'uncertain', confidence: 0, reason: 'X verification input is invalid.'});
   }
   const token = await bearerToken().catch(() => '');
-  if (!token) return Response.json({status: 'uncertain', confidence: 0, reason: 'X API credentials are not available.'});
+  if (!token) return Response.json({status: 'uncertain', confidence: 0, reason: tokenError || 'X API credentials are not available.'});
 
   const lookup = await xGet(`/users/by/username/${encodeURIComponent(username)}?user.fields=username`, token);
   if (lookup.error) return Response.json({status: 'uncertain', confidence: 0, reason: `X API lookup failed (${lookup.error}).`});
