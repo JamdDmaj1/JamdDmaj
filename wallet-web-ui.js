@@ -7,11 +7,24 @@ import {createWebSwapEngine,createWebSwapRpc} from './lib/web-swap-engine.js';
 import {SWAP_IDS as I} from './lib/web-swap-policy.js';
 import {webWalletPendingText,webWalletReviewSeconds} from './lib/web-wallet-status.js';
 const $=id=>document.getElementById(id),session=createWebWalletKeySession(),rpc=createWebSwapRpc();
+const embedded=new URLSearchParams(location.search).get('embed')==='1';
+if(embedded){
+ document.body.classList.add('embed');
+ document.querySelector('main > a')?.remove();
+ document.querySelector('main > h1')?.remove();
+ document.querySelector('main > p')?.remove();
+ const sections=[...document.querySelectorAll('main > section')];
+ if(sections[1])sections[1].hidden=true;
+ const details=document.querySelector('details');
+ if(details)details.open=true;
+ setTimeout(()=>details?.scrollIntoView({block:'start'}),50);
+}
 function rememberPublicAddress(address){
  if(!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(String(address||'')))return;
  try{localStorage.setItem('jamd.webWalletPublicAddress',address);}catch{}
  const link=$('wallet-rewards');
  if(link){link.hidden=false;link.href='/rewards.html?walletAddress='+encodeURIComponent(address);}
+ if(embedded){try{window.parent.postMessage({type:'jamd-web-wallet-address',address},location.origin);}catch{}}
 }
 let engine,journal,review=null,busy=false,expiry,unlockGeneration=0;
 const decimal=(value,decimals)=>{const raw=String(value).padStart(decimals+1,'0');return raw.slice(0,-decimals)+'.'+raw.slice(-decimals);};
