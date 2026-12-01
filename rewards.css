@@ -56,6 +56,7 @@ h3 { letter-spacing: -.02em; margin: 0 0 12px; }
 .legal-note { margin-top: 24px; color: #d6b56a; font-size: .7rem; max-width: 600px; }
 .button { border: 1px solid var(--line); background: #142334; color: var(--text); border-radius: 10px; padding: 11px 15px; font-weight: 800; font-size: .74rem; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .button:hover, .button:focus-visible { border-color: var(--line-strong); outline: none; }
+.button:disabled, .button[disabled] { opacity: .45; cursor: not-allowed; }
 .button.primary { background: var(--teal); color: #04201c; border-color: var(--teal); }
 .button.ghost { background: #0c1825; }
 .button.danger { border-color: rgba(251, 113, 133, .45); color: var(--red); }

@@ -522,7 +522,7 @@ function renderTaskModal() {
   $('screenshotWrap').hidden = !manual;
   $('proofText').value = '';
   $('proofScreenshot').value = '';
-  $('timerBox').hidden = !names.some(action => ['visit', 'scroll', 'watch', 'feedback'].includes(action));
+  $('timerBox').hidden = !(state.duration > 0);
   $('modalFine').textContent = manual ? t('modalManualFine') : t('modalAutoFine');
   $('submitTask').disabled = false;
   startTimer();
@@ -532,7 +532,7 @@ function updateSubmitState() {
   const task = state.task;
   if (!task) return;
   const actions = task.actions || [{action: task.action, durationSeconds: task.duration_seconds}];
-  const needsTimer = actions.some(item => ['visit', 'scroll', 'watch', 'feedback'].includes(item.action));
+  const needsTimer = state.duration > 0;
   const ready = Boolean(state.linkOpenedAt) && (!needsTimer || state.elapsed >= state.duration);
   if ($('submitTask')) $('submitTask').disabled = !ready;
 }
