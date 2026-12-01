@@ -7,6 +7,8 @@ import {createWebSwapEngine,createWebSwapRpc} from './lib/web-swap-engine.js';
 import {SWAP_IDS as I} from './lib/web-swap-policy.js';
 import {webWalletPendingText,webWalletReviewSeconds} from './lib/web-wallet-status.js';
 const $=id=>document.getElementById(id),session=createWebWalletKeySession(),rpc=createWebSwapRpc();
+const REWARDS_API_BASE=window.REWARDS_API_BASE||'/api/rewards';
+const rewardsUrl=path=>`${REWARDS_API_BASE}?path=${encodeURIComponent(path)}`;
 const embedded=new URLSearchParams(location.search).get('embed')==='1';
 if(embedded){
  document.body.classList.add('embed');
@@ -31,7 +33,7 @@ async function savePublicAddress(address){
  try{
   const token=localStorage.getItem('rewardsToken');if(!token)return;
   const proof=walletProofValid()?walletProof:null;if(!proof)return;
-  const response=await fetch('/api/wallet/address',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({address,proof}),signal:AbortSignal.timeout(12000)});
+  const response=await fetch(rewardsUrl('/api/wallet/address'),{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({address,proof}),signal:AbortSignal.timeout(12000)});
   if(response.ok)$('wallet-status').textContent+=' Saved to your JamdDmaj account.';
  }catch{}
 }
@@ -41,7 +43,7 @@ function walletProofValid(){return Boolean(walletProof)&&Boolean(localStorage.ge
 async function authRequest(path,body){
  const token=localStorage.getItem('rewardsToken')||'';
  if(!token)throw Error('SIGN_IN_REQUIRED');
- const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(body||{}),signal:AbortSignal.timeout(15000)});
+ const response=await fetch(rewardsUrl(path),{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(body||{}),signal:AbortSignal.timeout(15000)});
  const data=await response.json().catch(()=>({}));
  if(!response.ok)throw Error(data?.error?.code||data?.error?.message||('HTTP_'+response.status));
  return data;
@@ -50,7 +52,7 @@ async function loadWalletAccount(){
  const token=localStorage.getItem('rewardsToken')||'';
  if(!token){$('wallet-gmail-account').textContent='Sign in to Rewards first to verify your Gmail and save the wallet to your account.';return;}
  try{
-  const response=await fetch('/api/me',{headers:{Authorization:'Bearer '+token},cache:'no-store',signal:AbortSignal.timeout(12000)});
+  const response=await fetch(rewardsUrl('/api/me'),{headers:{Authorization:'Bearer '+token},cache:'no-store',signal:AbortSignal.timeout(12000)});
   const data=await response.json().catch(()=>({}));
   if(!response.ok||!data.user)throw Error('account');
   $('wallet-gmail-account').textContent='Code will be sent to '+data.user.email+'.';
