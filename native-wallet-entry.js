@@ -15,8 +15,11 @@ export function setupMainWalletEntry(language,doc=document,win=window,pluginFact
  const available=win.Capacitor?.isNativePlatform?.()&&win.Capacitor?.getPlatform?.()==='android'&&win.Capacitor?.isPluginAvailable?.('NativeWallet');
  button.hidden=!available;
  useWallet.hidden=!available;
- panel.hidden=!available;
- if(!available)status.textContent=t('Necesitas una versión Android compatible. Esta página no guarda claves ni crea billeteras ficticias.','A compatible Android build is required. This page does not store keys or create fictitious wallets.');
+ panel.hidden=false;
+ if(!available){
+  status.textContent=t('La wallet nativa de hardware requiere Android. En la web puedes crear una wallet cifrada no-custodial.','The hardware-native wallet requires Android. On the web you can create an encrypted non-custodial wallet.');
+  const webWallet=doc.createElement('a');webWallet.className='button ghost';webWallet.href='./wallet-web.html';webWallet.target='_blank';webWallet.rel='noopener';webWallet.textContent=t('Crear / restaurar wallet web','Create / restore web wallet');panel.append(webWallet);
+ }
  let pending=false,disposed=false;
  let refreshing=false,timer;
  const refreshPublic=async(explicit=false)=>{
