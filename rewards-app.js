@@ -623,7 +623,20 @@ function compressScreenshot(file) {
   });
 }
 
+function recallWebWalletAddress() {
+  try {
+    const fromUrl = new URLSearchParams(location.search).get('walletAddress');
+    const stored = localStorage.getItem('jamd.webWalletPublicAddress');
+    const address = String(fromUrl || stored || '').trim();
+    if (/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address) && $('withdrawAddress') && !$('withdrawAddress').value) {
+      $('withdrawAddress').value = address;
+      $('withdrawNetwork').value = 'solana';
+    }
+  } catch {}
+}
+
 async function loadWallet() {
+  recallWebWalletAddress();
   try {
     const data = await api('/api/wallet');
     state.wallet = data;
