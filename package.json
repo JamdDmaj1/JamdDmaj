@@ -1,6 +1,6 @@
 {
   "name": "jamddmaj-ai",
-  "version": "1.81.174",
+  "version": "1.81.175",
   "private": true,
   "type": "module",
   "description": "JamdDmaj AI mobile application",
@@ -38,6 +38,7 @@
     "age-encryption": "0.3.1",
     "bs58": "^6.0.0",
     "firebase": "13.1.0",
+    "nodemailer": "^6.9.16",
     "qrcode": "1.5.4",
     "tweetnacl": "^1.0.3"
   },
