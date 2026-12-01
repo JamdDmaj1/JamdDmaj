@@ -78,7 +78,14 @@ jobs:
         run: |
           javac -d "$RUNNER_TEMP/wallet-native-tests" android/app/src/main/java/com/jamddmaj/ai/wallet/SolanaMessage.java android/app/src/main/java/com/jamddmaj/ai/wallet/SolanaLookupTables.java android/app/src/main/java/com/jamddmaj/ai/wallet/SolanaMessageCompiler.java security/native-tests/SolanaMessageCompilerCheck.java
           node scripts/check-native-swap-compiler.mjs java "$RUNNER_TEMP/wallet-native-tests"
-          curl --fail --silent --show-error --retry 3 --retry-delay 10 --retry-max-time 120 https://repo.maven.apache.org/maven2/org/bouncycastle/bcprov-jdk18on/1.83/bcprov-jdk18on-1.83.jar -o "$RUNNER_TEMP/bcprov.jar"
+          for url in \
+            https://maven-central.storage-download.googleapis.com/maven2/org/bouncycastle/bcprov-jdk18on/1.83/bcprov-jdk18on-1.83.jar \
+            https://repo1.maven.org/maven2/org/bouncycastle/bcprov-jdk18on/1.83/bcprov-jdk18on-1.83.jar \
+            https://repo.maven.apache.org/maven2/org/bouncycastle/bcprov-jdk18on/1.83/bcprov-jdk18on-1.83.jar; do
+            if curl --fail --silent --show-error --retry 3 --retry-delay 5 --retry-max-time 120 "$url" -o "$RUNNER_TEMP/bcprov.jar"; then break; fi
+            sleep 3
+          done
+          test -s "$RUNNER_TEMP/bcprov.jar"
           javac -cp "$RUNNER_TEMP/bcprov.jar" -d "$RUNNER_TEMP/wallet-native-tests" android/app/src/main/java/com/jamddmaj/ai/wallet/PortableTestBackup.java android/app/src/main/java/com/jamddmaj/ai/wallet/DevnetSolana.java security/native-tests/NativeWalletCoreCheck.java
           node scripts/check-native-wallet-core.mjs java "$RUNNER_TEMP/wallet-native-tests:$RUNNER_TEMP/bcprov.jar"
           javac -cp "$RUNNER_TEMP/bcprov.jar" -d "$RUNNER_TEMP/wallet-native-tests" android/app/src/main/java/com/jamddmaj/ai/wallet/NativeEvmAddress.java security/native-tests/NativeEvmAddressCheck.java
