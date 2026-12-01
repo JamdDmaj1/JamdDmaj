@@ -627,7 +627,8 @@ function recallWebWalletAddress() {
   try {
     const fromUrl = new URLSearchParams(location.search).get('walletAddress');
     const stored = localStorage.getItem('jamd.webWalletPublicAddress');
-    const address = String(fromUrl || stored || '').trim();
+    const saved = state.me?.walletAddress || '';
+    const address = String(fromUrl || saved || stored || '').trim();
     if (/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address) && $('withdrawAddress') && !$('withdrawAddress').value) {
       $('withdrawAddress').value = address;
       $('withdrawNetwork').value = 'solana';
