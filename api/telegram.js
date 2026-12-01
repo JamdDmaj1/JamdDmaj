@@ -26,6 +26,7 @@ export default async function handler(request) {
   if (webhookSecret && webhookHeader === webhookSecret) {
     try {
       const update = await request.json();
+      await handleRewardsTelegramLink(update);
       await recordTelegramUpdate(update);
       return jsonResponse(request, { ok: true });
     } catch {
