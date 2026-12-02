@@ -1,5 +1,10 @@
-import crypto from 'node:crypto';
 import {authenticateTrial} from '../lib/web-trial-session.js';
+
+async function hmacHex(secret, message) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), {name: 'HMAC', hash: 'SHA-256'}, false, ['sign']);
+  const signature = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(message));
+  return [...new Uint8Array(signature)].map(value => value.toString(16).padStart(2, '0')).join('');
+}
 import {readGoogleSyncProfile} from './account.js';
 
 function trialToken(request) {
@@ -42,7 +47,7 @@ export default async function handler(request, response) {
       response.end(JSON.stringify({ok: false, error: 'google_profile_required'}));
       return;
     }
-    const bridgeSignature = crypto.createHmac('sha256', proxySecret).update(profile.email).digest('hex');
+    const bridgeSignature = await hmacHex(proxySecret, profile.email);
     const upstream = await fetch('https://157-230-54-133.sslip.io/rewards-api/api/auth/bridge', {
       method: 'POST',
       headers: {
