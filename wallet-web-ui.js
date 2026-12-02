@@ -44,26 +44,36 @@ async function authRequest(path,body){
  const token=localStorage.getItem('rewardsToken')||'';
  if(!token)throw Error('SIGN_IN_REQUIRED');
  const response=await fetch(rewardsUrl(path),{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(body||{}),signal:AbortSignal.timeout(15000)});
+ if(response.status===401){localStorage.removeItem('rewardsToken');throw Error('SIGN_IN_REQUIRED');}
  const data=await response.json().catch(()=>({}));
  if(!response.ok)throw Error(data?.error?.code||data?.error?.message||('HTTP_'+response.status));
  return data;
 }
+function showWalletSignIn(message){
+ $('wallet-gmail-account').textContent=message;
+ const link=$('wallet-signin');if(link)link.hidden=false;
+}
 async function loadWalletAccount(){
  const token=localStorage.getItem('rewardsToken')||'';
- if(!token){$('wallet-gmail-account').textContent='Sign in to Rewards first to verify your Gmail and save the wallet to your account.';return;}
+ if(!token){showWalletSignIn('Sign in with Google to load your JamdDmaj account.');return;}
  try{
   const response=await fetch(rewardsUrl('/api/me'),{headers:{Authorization:'Bearer '+token},cache:'no-store',signal:AbortSignal.timeout(12000)});
   const data=await response.json().catch(()=>({}));
+  if(response.status===401){localStorage.removeItem('rewardsToken');showWalletSignIn('Your session expired. Sign in with Google again.');return;}
   if(!response.ok||!data.user)throw Error('account');
+  const link=$('wallet-signin');if(link)link.hidden=true;
   $('wallet-gmail-account').textContent='Code will be sent to '+data.user.email+'.';
- }catch{$('wallet-gmail-account').textContent='Could not load your JamdDmaj account. Sign in again from Rewards.';}
+ }catch{showWalletSignIn('Could not load your JamdDmaj account. Check your connection or sign in again.');}
 }
 $('wallet-send-code').onclick=async()=>{
  try{
   $('wallet-otp-status').textContent='Sending code…';
   const data=await authRequest('/api/wallet/otp/request');
   $('wallet-otp-status').textContent='Code sent to '+(data.email||'your Gmail')+'. It expires in 5 minutes.';
- }catch(error){$('wallet-otp-status').textContent=error.message==='SIGN_IN_REQUIRED'?'Sign in from Rewards first.':'Could not send the code. Try again.';}
+ }catch(error){
+  if(error.message==='SIGN_IN_REQUIRED'){showWalletSignIn('Your session expired. Sign in with Google again.');$('wallet-otp-status').textContent='';}
+  else $('wallet-otp-status').textContent='Could not send the code. Try again.';
+ }
 };
 $('wallet-verify-code').onclick=async()=>{
  try{
