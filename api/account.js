@@ -188,7 +188,7 @@ export async function readGoogleSyncProfile(owner, secret, storage = redisReques
   if (rows[0].result === null) return {ok:true,linked:false};
   const record = parseJson(rows[0].result);
   if (record?.provider !== 'google' || record.subHash !== owner.slice(0,32) || !record.wrappedRecovery) throw new Error('Account unavailable.');
-  return {ok:true,linked:true,recoveryCode:await unwrapRecoveryCode(record.wrappedRecovery, secret)};
+  return {ok:true,linked:true,recoveryCode:await unwrapRecoveryCode(record.wrappedRecovery, secret), email:String(record.email||'').toLowerCase(), name:String(record.name||''), picture:String(record.picture||'')};
 }
 
 async function verifyGoogleCredential(credential, clientId) {

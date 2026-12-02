@@ -53,8 +53,19 @@ function showWalletSignIn(message){
  $('wallet-gmail-account').textContent=message;
  const link=$('wallet-signin');if(link)link.hidden=false;
 }
+async function ensureWalletToken(){
+ let token=localStorage.getItem('rewardsToken')||'';
+ if(token)return token;
+ try{
+  const trial=sessionStorage.getItem('jamdWebTrialSession')||'';
+  const response=await fetch('/api/wallet-session',{method:'POST',credentials:'include',cache:'no-store',headers:trial?{Authorization:'Bearer '+trial}:{},signal:AbortSignal.timeout(12000)});
+  const data=await response.json().catch(()=>({}));
+  if(response.ok&&data?.token){localStorage.setItem('rewardsToken',data.token);token=String(data.token);}
+ }catch{}
+ return token;
+}
 async function loadWalletAccount(){
- const token=localStorage.getItem('rewardsToken')||'';
+ const token=await ensureWalletToken();
  if(!token){showWalletSignIn('Sign in with Google to load your JamdDmaj account.');return;}
  try{
   const response=await fetch(rewardsUrl('/api/me'),{headers:{Authorization:'Bearer '+token},cache:'no-store',signal:AbortSignal.timeout(12000)});
