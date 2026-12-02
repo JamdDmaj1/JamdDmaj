@@ -32,8 +32,7 @@ function rememberPublicAddress(address){
 async function savePublicAddress(address){
  try{
   const token=localStorage.getItem('rewardsToken');if(!token)return;
-  const proof=walletProofValid()?walletProof:null;if(!proof)return;
-  const response=await fetch(rewardsUrl('/api/wallet/address'),{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({address,proof}),signal:AbortSignal.timeout(12000)});
+  const response=await fetch(rewardsUrl('/api/wallet/address'),{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({address}),signal:AbortSignal.timeout(12000)});
   if(response.ok)$('wallet-status').textContent+=' Saved to your JamdDmaj account.';
  }catch{}
 }
@@ -132,19 +131,12 @@ async function run(fn){
 }
 function units(value,decimals){if(!/^(0|[1-9][0-9]{0,12})(\.[0-9]+)?$/.test(value))throw Error('AMOUNT');const [whole,fraction='']=value.split('.');if(fraction.length>decimals)throw Error('AMOUNT');const n=BigInt(whole)*10n**BigInt(decimals)+BigInt(fraction.padEnd(decimals,'0'));if(n<=0n)throw Error('AMOUNT');return n.toString();}
 async function refreshBalance(address){const response=await fetch('/api/solana-portfolio?address='+encodeURIComponent(address),{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000)});if(!response.ok)throw Error('BALANCE');const value=await response.json();if(value.address!==address||value.network!=='solana:mainnet'||value.ok!==true||Date.now()-Date.parse(value.updatedAt)>120000)throw Error('BALANCE');if(session.current()?.address!==address)return;$('wallet-balance').textContent=String(value.sol?.amount)+' SOL · '+(value.tokens?.filter(t=>t.mint===I.USDC).reduce((sum,t)=>sum+t.amount,0)??'--')+' USDC · public balance; costs are checked during review.';}
-$('wallet-unlock').onclick=()=>{
- if(!walletProofValid()){ $('wallet-status').textContent='Verify the 6-digit Gmail code before unlocking.'; return; }
- run(async()=>{reset();const ticket=++unlockGeneration,file=$('wallet-backup').files?.[0];if(!file||file.size!==84)throw Error('UNSUPPORTED_WALLET_BACKUP');const backup=new Uint8Array(await file.arrayBuffer());let password=$('wallet-password').value;$('wallet-password').value='';try{const current=await session.unlock(backup,password,$('wallet-address').value.trim());if(ticket!==unlockGeneration){session.lock();throw Error('WALLET_LOCKED');}$('wallet-status').textContent='Unlocked: '+current.address+'. It will lock when the tab is hidden or after five minutes.';rememberPublicAddress(current.address);await refreshBalance(current.address);}finally{password='';backup.fill(0);$('wallet-backup').value='';}});
-};
+$('wallet-unlock').onclick=()=>run(async()=>{reset();const ticket=++unlockGeneration,file=$('wallet-backup').files?.[0];if(!file||file.size!==84)throw Error('UNSUPPORTED_WALLET_BACKUP');const backup=new Uint8Array(await file.arrayBuffer());let password=$('wallet-password').value;$('wallet-password').value='';try{const current=await session.unlock(backup,password,$('wallet-address').value.trim());if(ticket!==unlockGeneration){session.lock();throw Error('WALLET_LOCKED');}$('wallet-status').textContent='Unlocked: '+current.address+'. It will lock when the tab is hidden or after five minutes.';rememberPublicAddress(current.address);await refreshBalance(current.address);}finally{password='';backup.fill(0);$('wallet-backup').value='';}});
 $('wallet-lock').onclick=lock;
 $('wallet-create-consent').onchange=render;
-$('wallet-create').onclick=()=>{
- if(!walletProofValid()){ $('wallet-status').textContent='Verify the 6-digit Gmail code before creating the wallet.'; return; }
- run(async()=>{
- if(!$('wallet-create-consent').checked){$('wallet-status').textContent='Marca la casilla: entiendo que debo guardar y verificar el backup.';return;}
- if(String($('wallet-password').value).length<16){$('wallet-status').textContent='La contraseña debe tener al menos 16 caracteres.';return;}
+$('wallet-create').onclick=()=>run(async()=>{
+ if(String($('wallet-password').value).length<8){$('wallet-status').textContent='La contraseña debe tener al menos 8 caracteres.';return;}
  session.lock();reset();let password=$('wallet-password').value;$('wallet-password').value='';const entropy=crypto.getRandomValues(new Uint8Array(32));let backup,seed;try{backup=await sealPortableWalletBackup(entropy,password);seed=await deriveAndroidSolanaSeed(entropy);const address=bs58.encode(ed25519.getPublicKey(seed));const url=URL.createObjectURL(new Blob([backup],{type:'application/octet-stream'})),a=document.createElement('a');a.href=url;a.download='JamdDmaj-'+address.slice(0,8)+'.jamdwallet';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);$('wallet-address').value=address;$('wallet-backup').value='';$('wallet-create-consent').checked=false;$('wallet-status').textContent='New wallet created, still locked. Open the downloaded backup with its password to verify recovery before using it. This is not the previous wallet.';rememberPublicAddress(address);}finally{password='';entropy.fill(0);seed?.fill(0);backup?.fill(0);}});
-};
 for(const id of ['wallet-address','swap-pay','swap-value','swap-slippage'])$(id).addEventListener('input',()=>{if(id==='wallet-address')lock();else reset();render();});
 $('wallet-backup').addEventListener('change',()=>{unlockGeneration++;session.lock();reset();render();});
 $('swap-review').onclick=()=>run(async()=>{reset();const current=session.current();if(!current)throw Error('WALLET_LOCKED');const input=$('swap-pay').value,nativeInput=input==='SOL';const value=await engine.prepare({payer:current.address,inputMint:I[input],outputMint:nativeInput?I.USDC:I.SOL,amount:units($('swap-value').value.trim(),nativeInput?9:6),slippageBps:Number($('swap-slippage').value)});if(session.current()?.address!==value.address)throw Error('WALLET_LOCKED');review=value;for(const text of ['Wallet: '+value.address,'You pay: '+decimal(value.input,nativeInput?9:6)+' '+input,'You receive at least: '+decimal(value.minimum,nativeInput?6:9)+' '+(nativeInput?'USDC':'SOL'),'Fee: '+decimal(value.fee,9)+' SOL','SOL reserved in accounts: '+decimal(value.rent,9)]){const p=document.createElement('p');p.textContent=text;$('swap-summary').append(p);}expiry=setTimeout(()=>{reset();$('swap-status').textContent='Review expired. Request another before signing.';render();},Math.max(0,value.expiresAt-Date.now()));});
