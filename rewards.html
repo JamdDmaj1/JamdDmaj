@@ -86,6 +86,8 @@
               <label><span data-i18n="amount">Amount (USDC)</span><input id="withdrawAmount" type="number" min="0.01" step="0.01" required></label>
               <label><span data-i18n="network">Network</span><select id="withdrawNetwork"><option value="solana" data-i18n="solana">Solana</option><option value="ethereum" data-i18n="ethereum">Ethereum</option></select></label>
               <label><span data-i18n="address">Wallet address</span><input id="withdrawAddress" type="text" placeholder="Paste a valid address" data-i18n-placeholder="addressPlaceholder" required></label>
+<label><span>Código de Gmail</span><input id="withdrawCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" required></label>
+<button class="button ghost" id="sendWithdrawCode" type="button">Enviar código a Gmail</button>
               <button class="button ghost" id="connectPhantom" type="button" data-i18n="connectPhantom">Connect Phantom</button>
               <a class="button ghost" href="wallet-web.html" target="_blank" rel="noopener">Create / restore web wallet</a>
               <button class="button primary" type="submit" data-i18n="requestWithdrawal">Request withdrawal</button>

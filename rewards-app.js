@@ -776,13 +776,21 @@ async function connectPhantom() {
   } catch (error) { toast(t('phantomCancelled')); }
 }
 
+async function sendWithdrawCode() {
+  if (!state.me?.email) { toast('Inicia sesión con Google para recibir el código.'); return; }
+  try {
+    await api('/api/custodial/request', {method: 'POST', body: {email: state.me.email}});
+    toast('Código enviado a ' + state.me.email + '.');
+  } catch { toast('No se pudo enviar el código.'); }
+}
 async function submitWithdrawal(event) {
   event.preventDefault();
   try {
     const data = await api('/api/withdrawals', {method: 'POST', body: {
       amount: Number($('withdrawAmount').value),
       address: $('withdrawAddress').value,
-      network: $('withdrawNetwork').value
+      network: $('withdrawNetwork').value,
+      code: $('withdrawCode').value
     }});
     toast(data.payoutsEnabled ? t('requestCreated') : t('withdrawalCreated'));
     $('withdrawForm').reset();
@@ -903,6 +911,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('supportScreenshot').addEventListener('change', () => {});
   $('supportForm').addEventListener('submit', submitSupport);
   $('withdrawForm').addEventListener('submit', submitWithdrawal);
+$('sendWithdrawCode').addEventListener('click', sendWithdrawCode);
   $('xProfileForm').addEventListener('submit', async event => {
     event.preventDefault();
     try {
