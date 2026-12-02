@@ -5475,7 +5475,7 @@
       const MOBILE_OAUTH_URL = "jamddmaj://oauth";
       const MOBILE_GOOGLE_URL = "jamddmaj://google";
       const MOBILE_REWARDS_URL = "jamddmaj://rewards";
-      let APP_VERSION = "1.81.188";
+      let APP_VERSION = "1.81.189";
       const GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/JamdDmaj1/JamdDmaj/releases/latest";
       const DEFAULT_APK_URL = "https://github.com/JamdDmaj1/JamdDmaj/releases/latest/download/JamdDmaj-AI.apk";
       const BACKUP_API_URL = `${WEB_APP_URL}api/backup`;
@@ -12647,6 +12647,20 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
         }
       }
 
+      async function linkRewardsSession(accessToken) {
+        try {
+          const response = await fetch(`/api/rewards?path=${encodeURIComponent('/api/auth/google-access')}`, {
+            method: 'POST', credentials: 'include', cache: 'no-store',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({accessToken}), signal: AbortSignal.timeout(15000)
+          });
+          const data = await response.json().catch(() => ({}));
+          if (response.ok && data?.token) localStorage.setItem('rewardsToken', data.token);
+        } catch {}
+        const next = new URLSearchParams(location.search).get('next') || '';
+        if (next.startsWith('/') && !next.startsWith('//')) setTimeout(() => location.assign(next), 500);
+      }
+
       async function finishGoogleSignIn(accessToken) {
         const spanish = resolvedLanguage() === "es";
         const status = document.getElementById("socialAccountStatus");
@@ -12661,6 +12675,7 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
           const data = await response.json().catch(() => ({}));
           if (!response.ok) throw new Error(data?.error?.message || `Google account ${response.status}`);
           await applyGoogleAccountResponse(data, currentCode, status, spanish);
+          await linkRewardsSession(accessToken);
         } catch (error) {
           status.textContent = error.message;
         }
@@ -15440,6 +15455,20 @@ document.getElementById("exitLearnBtn").addEventListener("click", exitLearnMode)
       document.getElementById("appUpdateBannerDownload").addEventListener("click", openAppUpdateDownload);
       document.getElementById("appUpdateBannerLater").addEventListener("click", dismissMainUpdateBanner);
       document.getElementById("googleSignInBtn").addEventListener("click", startGoogleSignIn);
+      if (new URLSearchParams(location.search).get("signin") === "google") {
+        const banner = document.createElement("div");
+        banner.id = "jamdWalletSigninBanner";
+        banner.style.cssText = "position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:2147483647;display:flex;align-items:center;gap:12px;max-width:calc(100vw - 24px);padding:12px 14px;border:1px solid #7dd3fc66;border-radius:14px;background:#07111df2;color:#e8f1fa;font:600 14px/1.35 system-ui;box-shadow:0 12px 40px #0008";
+        const text = document.createElement("span");
+        text.textContent = "Para crear tu wallet segura, continúa con Google. Te devolveremos a Trade.";
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = "Continuar con Google";
+        button.style.cssText = "flex:none;padding:10px 14px;border:0;border-radius:999px;background:#146e64;color:#fff;font:700 13px/1 system-ui;cursor:pointer";
+        button.onclick = () => startGoogleSignIn();
+        banner.append(text, button);
+        document.body.append(banner);
+      }
 async function refreshTelegramAuth() {
   const slot = document.getElementById("tgAuthSlot");
   if (!slot) return;
@@ -16026,7 +16055,7 @@ if (tgResult) {
   <button class="rewards-app-back" id="rewardsAppBack" type="button">← Back to app</button>
 </section>
 <script type="module" src="fair-launch-ui.js?v=1.38.27"></script>
-  <script type="module" src="wallet-login-ui.js?v=1.81.188"></script>
+  <script type="module" src="wallet-login-ui.js?v=1.81.189"></script>
   <script type="module" src="web-trial-ui.js"></script>
   <script type="module" src="jamd-credit-ui.js"></script>
   <script type="module" src="first-visit-ui.js"></script>
