@@ -46,5 +46,8 @@
     "@capacitor/cli": "8.4.3",
     "esbuild": "^0.28.1",
     "fake-indexeddb": "6.2.5"
+  },
+  "optionalDependencies": {
+    "utf-8-validate": "^5.0.10"
   }
 }
