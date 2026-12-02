@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import {authenticateTrial} from '../lib/web-trial-session.js';
 import {readGoogleSyncProfile} from './account.js';
 
@@ -41,11 +42,13 @@ export default async function handler(request, response) {
       response.end(JSON.stringify({ok: false, error: 'google_profile_required'}));
       return;
     }
+    const bridgeSignature = crypto.createHmac('sha256', proxySecret).update(profile.email).digest('hex');
     const upstream = await fetch('https://157-230-54-133.sslip.io/rewards-api/api/auth/bridge', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'x-rewards-proxy-secret': proxySecret
+        'x-rewards-proxy-secret': proxySecret,
+        'x-wallet-bridge-signature': bridgeSignature
       },
       body: JSON.stringify({email: profile.email, name: profile.name || '', picture: profile.picture || ''}),
       signal: AbortSignal.timeout(15000)
