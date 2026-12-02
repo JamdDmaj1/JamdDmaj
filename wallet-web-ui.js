@@ -15,8 +15,8 @@ if(embedded){
  document.querySelector('main > a')?.remove();
  document.querySelector('main > h1')?.remove();
  document.querySelector('main > p')?.remove();
- const sections=[...document.querySelectorAll('main > section')];
- if(sections[1])sections[1].hidden=true;
+ const swapSection=document.getElementById('swap-section');
+ if(swapSection)swapSection.hidden=true;
  const details=document.querySelector('details');
  if(details)details.open=true;
  setTimeout(()=>details?.scrollIntoView({block:'start'}),50);
