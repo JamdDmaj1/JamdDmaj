@@ -73,6 +73,36 @@ function credentialsFrom(row, vault, accountHash) {
 }
 
 function persistExchangePositions(store, accountHash, row, positions) {
+  const liveKeys = new Set(positions
+    .filter(position => position?.symbol && Number(position.amount) > 0)
+    .map(position => `${position.symbol}|${position.side}`));
+  for (const local of store.listPositions(accountHash, row.id)) {
+    if (!['OPEN', 'CLOSING'].includes(local.status)) continue;
+    if (liveKeys.has(`${local.symbol}|${local.side}`)) continue;
+    store.upsertPosition(accountHash, {
+      id: local.id,
+      connectionId: local.connection_id,
+      exchange: local.exchange,
+      symbol: local.symbol,
+      side: local.side,
+      amount: local.amount,
+      entry: local.entry,
+      mark: local.mark,
+      leverage: local.leverage,
+      marginUsd: local.margin_usd,
+      unrealizedPnl: local.unrealized_pnl,
+      protectionRoe: local.protection_roe,
+      realizedPnl: local.realized_pnl,
+      tp: local.tp,
+      sl: local.sl,
+      status: 'CLOSED',
+      sourceSignal: local.source_signal,
+      openedAt: local.opened_at,
+      closedAt: Date.now(),
+      raw: {closedBy: 'exchange-refresh'}
+    });
+    store.closeOrderForSignal(row.id, local.source_signal, 'CLOSED');
+  }
   for (const position of positions) {
     if (!position?.symbol || !(Number(position.amount) > 0)) continue;
     const existing = store.findOpenPosition(accountHash, row.id, position.symbol, position.side);

@@ -100,7 +100,7 @@ function rejectionReason(signal, now, allowNonReady = false) {
   return 'filtered';
 }
 
-async function syncExchangePositions(store, accountHash, row, exchange, positions, balance = null) {
+async function syncExchangePositions(store, accountHash, row, exchange, positions, balance = null, config = {}) {
   const liveKeys = new Set(positions.map(position => `${position.symbol}|${position.side}`));
   for (const local of store.listPositions(accountHash, row.id)) {
     if ((local.status === 'OPEN' || local.status === 'CLOSING') && !liveKeys.has(`${local.symbol}|${local.side}`)) {
@@ -113,6 +113,10 @@ async function syncExchangePositions(store, accountHash, row, exchange, position
         openedAt: local.opened_at, closedAt: Date.now(), raw: {closedBy: 'exchange-or-manual'}
       });
       store.closeOrderForSignal(row.id, local.source_signal, 'CLOSED');
+      const mark = Number(local.mark) || 0;
+      const pnl = Number.isFinite(Number(local.realized_pnl)) ? Number(local.realized_pnl) : local.entry > 0 ? (mark - local.entry) * Number(local.amount || 0) * direction(local.side) : 0;
+      const roe = local.entry > 0 && mark > 0 ? ((mark - local.entry) / local.entry) * direction(local.side) * Number(local.leverage || 1) * 100 : null;
+      await notifyTradeClose(config, row, {...local, mark}, 'EXCHANGE/MANUAL', pnl, roe);
     }
   }
   for (const position of positions) {
@@ -145,7 +149,7 @@ async function syncExchangePositions(store, accountHash, row, exchange, position
   });
 }
 
-async function manageExits({store, accountHash, row, exchange, positions}) {
+async function manageExits({store, accountHash, row, exchange, positions, config}) {
   for (const local of store.listPositions(accountHash, row.id)) {
     if (local.status !== 'OPEN') continue;
     const live = positions.find(position => position.symbol === local.symbol && position.side === local.side);
@@ -179,7 +183,39 @@ async function manageExits({store, accountHash, row, exchange, positions}) {
       raw: {exit: hitTp ? 'TP' : hitSl ? 'SL' : 'PROTECTION', roe}
     });
     store.closeOrderForSignal(row.id, local.source_signal, 'CLOSED');
+    await notifyTradeClose(config, row, {...local, mark}, hitTp ? 'TAKE PROFIT' : hitSl ? 'STOP LOSS' : 'PROTECTION', realizedPnl, roe);
   }
+}
+
+async function notifyTradeClose(config, row, position, reason, realizedPnl, roe) {
+  if (!config.notifyUrl || !config.notifySecret) return;
+  const pnl = Number(realizedPnl) || 0;
+  const lines = [
+    'LIVE TRADE CLOSED',
+    `${row.exchange.toUpperCase()} · ${row.label}`,
+    `${position.symbol} ${String(position.side).toUpperCase()}`,
+    `Exit: ${position.mark ?? '-'}`,
+    `P&L: ${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)} USDT`,
+    ...(Number.isFinite(roe) ? [`ROE: ${roe >= 0 ? '+' : ''}${roe.toFixed(2)}%`] : []),
+    `Reason: ${reason}`,
+    'JamdDmaj · Not financial advice.'
+  ];
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    try {
+      const response = await fetch(config.notifyUrl, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'x-live-notify-secret': config.notifySecret},
+        body: JSON.stringify({text: lines.join('\n')}),
+        signal: AbortSignal.timeout(10000)
+      });
+      if (response.ok) return true;
+      if (attempt === 3) return false;
+    } catch {
+      if (attempt === 3) return false;
+    }
+    await new Promise(resolve => setTimeout(resolve, attempt * 1000));
+  }
+  return false;
 }
 
 async function notifyTradeOpen(config, row, signal, market, placed) {
@@ -309,8 +345,8 @@ export function startEngine({config, store, vault, vaultContext, fetchImpl = fet
             const positions = normalizePositions(await exchange.fetchPositions());
             let balance = null;
             try { balance = normalizeBalance(await exchange.fetchBalance({type: 'swap'})); } catch {}
-            await syncExchangePositions(store, row.account_hash, row, exchange, positions, balance);
-            await manageExits({store, accountHash: row.account_hash, row, exchange, positions});
+            await syncExchangePositions(store, row.account_hash, row, exchange, positions, balance, config);
+            await manageExits({store, accountHash: row.account_hash, row, exchange, positions, config});
             if (row.live_enabled === 1) summary.executed += await executeSignals({store, accountHash: row.account_hash, row, exchange, positions, signals, config, summary});
           } finally {
             try { await exchange.close(); } catch {}
