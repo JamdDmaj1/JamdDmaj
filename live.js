@@ -174,6 +174,7 @@ function renderConnections() {
         : permissions.trading === false
           ? 'Read-only API key — live blocked'
           : permissions.checked === true ? 'API permissions checked' : 'Permissions not checked';
+    const noDailyLossLimit = Number(connection.config?.dailyLossUsd ?? 50) === 0;
     return `<article class="live-card live-connection" data-id="${esc(connection.id)}">
       <div class="live-connection-head">
         <div>
@@ -191,6 +192,8 @@ function renderConnections() {
         <label>Leverage<select data-field="leverage">${[2, 3, 5, 10, 15, 20].map(value => `<option value="${value}" ${Number(connection.config?.leverage) === value ? 'selected' : ''}>${value}×</option>`).join('')}</select></label>
         <label>Trades at once<input data-field="maxOpen" type="number" min="1" max="10" step="1" value="${esc(connection.config?.maxOpen ?? 1)}"></label>
         <label>Protection (ROE %)<input data-field="protectionRoe" type="number" min="0.5" max="50" step="0.5" value="${esc(connection.config?.protectionRoe ?? 4)}"></label>
+        <label>Daily loss limit (USDT)<input data-field="dailyLossUsd" type="number" min="0" max="1000" step="1" value="${esc(connection.config?.dailyLossUsd ?? 50)}" ${noDailyLossLimit ? 'disabled' : ''}></label>
+        <label class="live-check live-no-limit"><input data-field="noDailyLossLimit" type="checkbox" ${noDailyLossLimit ? 'checked' : ''}><span>No daily loss limit (higher risk)</span></label>
       </div>
       <div class="live-connection-actions">
         <button class="live-button ghost" data-action="save" type="button">Save</button>
@@ -204,6 +207,12 @@ function renderConnections() {
 
   host.querySelectorAll('.live-connection').forEach(card => {
     const id = card.dataset.id;
+    const dailyLossInput = card.querySelector('[data-field="dailyLossUsd"]');
+    const noDailyLoss = card.querySelector('[data-field="noDailyLossLimit"]');
+    noDailyLoss.addEventListener('change', () => {
+      dailyLossInput.disabled = noDailyLoss.checked;
+      if (!noDailyLoss.checked && !Number(dailyLossInput.value)) dailyLossInput.value = '50';
+    });
     card.querySelector('[data-action="save"]').addEventListener('click', () => saveConfig(id, card));
     card.querySelector('[data-action="refresh"]').addEventListener('click', () => refreshConnection(id, card));
     card.querySelector('[data-action="live"]').addEventListener('click', () => toggleLive(id, card));
@@ -226,7 +235,8 @@ async function saveConfig(id, card) {
         marginUsd: number('marginUsd'),
         leverage: number('leverage'),
         maxOpen: number('maxOpen'),
-        protectionRoe: number('protectionRoe')
+        protectionRoe: number('protectionRoe'),
+        dailyLossUsd: card.querySelector('[data-field="noDailyLossLimit"]').checked ? 0 : number('dailyLossUsd')
       }
     });
     toast('Settings saved.');

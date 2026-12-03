@@ -360,7 +360,7 @@ export async function startServer({env = process.env} = {}) {
           const leverage = parseInteger(body.leverage, 1, 20, 'LEVERAGE');
           const maxOpen = parseInteger(body.maxOpen, 1, 10, 'MAX_OPEN');
           const protectionRoe = parseNumber(body.protectionRoe, 0.5, 50, 'PROTECTION');
-          const dailyLossUsd = body.dailyLossUsd === undefined ? row.daily_loss_usd : parseNumber(body.dailyLossUsd, 10, 1000, 'DAILY_LOSS');
+          const dailyLossUsd = body.dailyLossUsd === undefined ? row.daily_loss_usd : parseNumber(body.dailyLossUsd, 0, 1000, 'DAILY_LOSS');
           const maxTradesDay = body.maxTradesDay === undefined ? row.max_trades_day : parseInteger(body.maxTradesDay, 1, 20, 'MAX_TRADES');
           const updated = store.updateConfig(accountHash, row.id, {marginUsd, leverage, maxOpen, protectionRoe, dailyLossUsd, maxTradesDay});
           return send(request, response, 200, {ok: true, connection: publicConnection(updated)});
