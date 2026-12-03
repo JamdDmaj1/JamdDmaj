@@ -32,6 +32,7 @@ function exchangeMock() {
   return {
     markets: {'BTC/USDT:USDT': {id: 'BTCUSDT', symbol: 'BTC/USDT:USDT', swap: true, linear: true}},
     orders,
+    market(symbol) { return this.markets[symbol] || null; },
     async fetchPositions() { return []; },
     async fetchTicker() { return {last: 100}; },
     amountToPrecision(_symbol, amount) { return String(amount); },
@@ -45,7 +46,7 @@ function exchangeMock() {
 
 function signal(overrides = {}) {
   return {
-    id: 'signal-1', pair: 'BTCUSDT', side: 'long', score: 12,
+    id: 'signal-1', pair: 'BTCUSDT', side: 'long', score: 12, entry: 100,
     tp1: 110, sl: 95, createdAt: Date.now(), status: 'OPEN', ...overrides
   };
 }

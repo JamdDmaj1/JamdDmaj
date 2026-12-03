@@ -9,6 +9,7 @@ function mockExchange({bracket = true} = {}) {
     async setMarginMode(...args) { calls.push(['margin', ...args]); },
     async setLeverage(...args) { calls.push(['leverage', ...args]); },
     async fetchTicker() { return {last: 100}; },
+    market() { return {limits: {leverage: {max: 20}, amount: {min: 0}}}; },
     amountToPrecision(_symbol, amount) { return String(Number(amount).toFixed(3)); },
     async createOrder(symbol, type, side, amount, price, params) {
       calls.push(['order', symbol, type, side, amount, params]);
