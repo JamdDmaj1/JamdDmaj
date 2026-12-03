@@ -137,6 +137,7 @@ await build({
     builder.onResolve({filter:/wallet-portfolio-store\.js$/},()=>({path:'./wallet-portfolio-store.js',external:true}));
   }}]
 });
+await build({absWorkingDir:root,entryPoints:[resolve(root,'lib','custodial-browser-signer.js')],outfile:resolve(output,'lib','custodial-browser-signer.js'),bundle:true,format:'esm',platform:'browser',target:['es2020'],legalComments:'none'});
 await cp(resolve(root, "lib", "terminal-layout.js"), resolve(output, "lib", "terminal-layout.js"));
 
   // The simulator entry imports package code (bs58, capacitor) and must be bundled.
