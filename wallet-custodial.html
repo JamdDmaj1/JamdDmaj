@@ -1,25 +1,25 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Wallet JamdDmaj</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>JamdDmaj Wallet</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <link rel="icon" type="image/png" href="/icon-192.png"><link rel="stylesheet" href="wallet-custodial.css"></head>
 <body><main>
-<a href="private-simulator.html#lang=es&amp;view=assets">← JamdDmaj</a>
-<h1>Tu wallet JamdDmaj</h1>
-<p>Tu wallet queda ligada a tu Gmail. No hay archivo de backup ni contraseña: el código de 6 dígitos llega a tu correo.</p>
+<a href="private-simulator.html#lang=en&amp;view=assets">← JamdDmaj</a>
+<h1>Your JamdDmaj wallet</h1>
+<p>Your wallet is linked to your Gmail. There is no backup file or password; a 6-digit code is sent to your email.</p>
 <section id="gate">
-  <label for="email">Tu Gmail</label>
-  <input id="email" type="email" autocomplete="email" placeholder="tu@gmail.com">
-  <button id="send-code" type="button">Enviar código a Gmail</button>
-  <label for="code">Código de 6 dígitos</label>
+  <label for="email">Your Gmail</label>
+  <input id="email" type="email" autocomplete="email" placeholder="you@gmail.com">
+  <button id="send-code" type="button">Send code to Gmail</button>
+  <label for="code">6-digit code</label>
   <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
-  <button id="create-wallet" type="button">Verificar y crear wallet</button>
-  <p id="status" role="status">Escribe tu Gmail y pide el código.</p>
+  <button id="create-wallet" type="button">Verify and create wallet</button>
+  <p id="status" role="status">Enter your Gmail and request a code.</p>
 </section>
 <section id="wallet" hidden>
-  <h2>Wallet lista</h2>
-  <p>Esta wallet ya está guardada en tu cuenta de Google.</p>
+  <h2>Wallet ready</h2>
+  <p>This wallet is saved to your Google account and is detected automatically next time.</p>
   <code id="address"></code>
-  <button id="copy-address" type="button">Copiar dirección</button>
-  <p class="note">Wallet custodiada: la llave se guarda cifrada en el servidor. No deposites fondos reales hasta completar la revisión de seguridad.</p>
+  <button id="copy-address" type="button">Copy address</button>
+  <p class="note">Custodial wallet: the key is stored encrypted on the server. Do not deposit real funds until the security review is complete.</p>
 </section>
-</main><script type="module" src="wallet-custodial.js?v=193"></script></body></html>
+</main><script type="module" src="wallet-custodial.js?v=195"></script></body></html>

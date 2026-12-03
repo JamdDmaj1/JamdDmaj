@@ -8,7 +8,26 @@ function savedEmail(){
 function setStatus(text){$('status').textContent=text}
 function showWallet(address){
  $('gate').hidden=true;$('wallet').hidden=false;$('address').textContent=address;
+ try{localStorage.setItem('jamd.webWalletPublicAddress',address)}catch{}
  try{window.parent?.postMessage({type:'jamd-web-wallet-address',address},location.origin)}catch{}
+ void linkAddress(address);
+}
+async function linkAddress(address){
+ const token=(()=>{try{return String(sessionStorage.getItem('jamdWebTrialSession')||'')}catch{return ''}})();
+ if(!/^[a-f0-9]{64}$/.test(token))return;
+ const headers={Authorization:'Bearer '+token,Accept:'application/json'};
+ const read=async()=>{
+  const response=await fetch('/api/account-wallet',{headers,cache:'no-store',credentials:'include'});
+  const data=await response.json().catch(()=>({}));
+  return response.ok?data?.wallet||null:null;
+ };
+ try{
+  let current=await read();
+  const save=async revision=>fetch('/api/account-wallet',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({address,expectedRevision:revision,explicitApproval:true}),cache:'no-store',credentials:'include'});
+  let response=await save(current?.revision??null);
+  if(response.status===409){current=await read();response=await save(current?.revision??null);}
+  if(response.ok){try{window.dispatchEvent(new Event('jamd-wallet-changed'))}catch{}}
+ }catch{}
 }
 async function call(path,body,method='POST'){
  const response=await fetch(apiUrl(path),{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,credentials:'include',cache:'no-store',signal:AbortSignal.timeout(20000)});
@@ -21,33 +40,33 @@ async function checkExisting(){
  $('email').value=email;
  try{
   const data=await call('/api/custodial/wallet?email='+encodeURIComponent(email),null,'GET');
-  if(data?.wallet?.address){setStatus('Wallet encontrada en '+email+'.');showWallet(data.wallet.address);}
+  if(data?.wallet?.address){setStatus('Wallet found for '+email+'.');showWallet(data.wallet.address);}
  }catch{}
 }
 $('send-code').onclick=async()=>{
  const email=String($('email').value||'').trim().toLowerCase();
- if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){setStatus('Escribe un Gmail válido.');return;}
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){setStatus('Enter a valid Gmail address.');return;}
  localStorage.setItem('jamd.custodialEmail',email);
  $('send-code').disabled=true;
- try{const data=await call('/api/custodial/request',{email});setStatus('Código enviado a '+data.email+'. Expira en 5 minutos.');}
- catch(error){setStatus(error.message==='custodial_code_rate_limited'?'Espera un minuto antes de pedir otro código.':'No se pudo enviar el código. Inténtalo de nuevo.');}
+ try{const data=await call('/api/custodial/request',{email});setStatus('Code sent to '+data.email+'. It expires in 5 minutes.');}
+ catch(error){setStatus(error.message==='custodial_code_rate_limited'?'Wait one minute before requesting another code.':'Could not send the code. Try again.');}
  finally{$('send-code').disabled=false;}
 };
 $('create-wallet').onclick=async()=>{
  const email=String($('email').value||'').trim().toLowerCase();
  const code=String($('code').value||'').trim();
- if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){setStatus('Escribe un Gmail válido.');return;}
- if(!/^\d{6}$/.test(code)){setStatus('Escribe el código de 6 dígitos.');return;}
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){setStatus('Enter a valid Gmail address.');return;}
+ if(!/^\d{6}$/.test(code)){setStatus('Enter the 6-digit code.');return;}
  $('create-wallet').disabled=true;
  try{
   const data=await call('/api/custodial/verify',{email,code,create:true});
   if(!data?.wallet?.address)throw Error('wallet_missing');
   localStorage.setItem('jamd.custodialEmail',email);
-  setStatus(data.created?'Wallet creada y guardada en tu Gmail.':'Wallet encontrada y guardada en tu Gmail.');
+  setStatus(data.created?'Wallet created and saved to your Gmail.':'Wallet found and saved to your Gmail.');
   showWallet(data.wallet.address);
- }catch(error){setStatus(error.message==='custodial_code_invalid'?'Código incorrecto.':'El código expiró o no es válido. Pide uno nuevo.');}
+ }catch(error){setStatus(error.message==='custodial_code_invalid'?'Incorrect code.':'The code expired or is invalid. Request a new one.');}
  finally{$('create-wallet').disabled=false;}
 };
-$('copy-address').onclick=async()=>{try{await navigator.clipboard.writeText($('address').textContent);setStatus('Dirección copiada.');}catch{}};
+$('copy-address').onclick=async()=>{try{await navigator.clipboard.writeText($('address').textContent);setStatus('Address copied.');}catch{}};
 $('email').value=savedEmail();
 checkExisting();

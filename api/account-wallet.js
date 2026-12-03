@@ -14,7 +14,16 @@ export function createHandler({authenticate=authenticateTrial,storage=redisReque
   if(!['GET','POST'].includes(request.method))return jsonResponse(request,{error:'METHOD_NOT_ALLOWED'},405);
   const url=new URL(request.url),origin=request.headers.get('origin');
   if(url.search||origin&&!['https://www.jamddmaj.com','https://jamddmaj.com','https://localhost','capacitor://localhost'].includes(origin)&&origin!==url.origin)return jsonResponse(request,{error:'INVALID_REQUEST'},400);
-  let owner;try{owner=await authenticate(request);if(typeof owner!=='string'||!/^[a-f0-9]{64}$/.test(owner))throw Error();}catch(e){return jsonResponse(request,{error:e?.status===401?'LOGIN_REQUIRED':'SERVICE_UNAVAILABLE'},e?.status===401?401:503);}
+  let owner;try{
+   let authRequest=request;
+   if(!String(request.headers.get('authorization')||'').startsWith('Bearer ')){
+    const cookies=String(request.headers.get('cookie')||'').split(';').map(value=>value.trim());
+    const row=cookies.find(value=>value.startsWith('__Host-jamd-access='));
+    const token=row?row.slice('__Host-jamd-access='.length):'';
+    if(/^[a-f0-9]{64}$/.test(token))authRequest=new Request(request.url,{headers:{Authorization:'Bearer '+token}});
+   }
+   owner=await authenticate(authRequest);if(typeof owner!=='string'||!/^[a-f0-9]{64}$/.test(owner))throw Error();
+  }catch(e){return jsonResponse(request,{error:e?.status===401?'LOGIN_REQUIRED':'SERVICE_UNAVAILABLE'},e?.status===401?401:503);}
   try{
    await limit(request);const key='jamd:account:public-wallet:v1:'+owner;
    if(request.method==='GET'){

@@ -777,11 +777,11 @@ async function connectPhantom() {
 }
 
 async function sendWithdrawCode() {
-  if (!state.me?.email) { toast('Inicia sesión con Google para recibir el código.'); return; }
+  if (!state.me?.email) { toast('Sign in with Google to receive the code.'); return; }
   try {
     await api('/api/custodial/request', {method: 'POST', body: {email: state.me.email}});
-    toast('Código enviado a ' + state.me.email + '.');
-  } catch { toast('No se pudo enviar el código.'); }
+    toast('Code sent to ' + state.me.email + '.');
+  } catch { toast('Could not send the code.'); }
 }
 async function submitWithdrawal(event) {
   event.preventDefault();
