@@ -6,10 +6,11 @@ function savedEmail(){
  try{return String(localStorage.getItem('jamd.custodialEmail')||profile()?.email||'').trim().toLowerCase()}catch{return ''}
 }
 function setStatus(text){$('status').textContent=text}
-function showWallet(address){
+function showWallet(address,secret=''){
  $('gate').hidden=true;$('wallet').hidden=false;$('address').textContent=address;
  try{localStorage.setItem('jamd.webWalletPublicAddress',address)}catch{}
  try{window.parent?.postMessage({type:'jamd-web-wallet-address',address},location.origin)}catch{}
+ if(secret)try{window.parent?.postMessage({type:'jamd-custodial-secret',address,secret},location.origin)}catch{}
  void linkAddress(address);
 }
 async function linkAddress(address){
@@ -59,14 +60,20 @@ $('create-wallet').onclick=async()=>{
  if(!/^\d{6}$/.test(code)){setStatus('Enter the 6-digit code.');return;}
  $('create-wallet').disabled=true;
  try{
-  const data=await call('/api/custodial/verify',{email,code,create:true});
+  const data=await call('/api/custodial/verify',{email,code,create:true,exportKey:true});
   if(!data?.wallet?.address)throw Error('wallet_missing');
   localStorage.setItem('jamd.custodialEmail',email);
-  setStatus(data.created?'Wallet created and saved to your Gmail.':'Wallet found and saved to your Gmail.');
-  showWallet(data.wallet.address);
+  setStatus(data.created?'Wallet created and ready to sign.':'Wallet unlocked for trading and signing.');
+  showWallet(data.wallet.address,data.secret||'');
  }catch(error){setStatus(error.message==='custodial_code_invalid'?'Incorrect code.':'The code expired or is invalid. Request a new one.');}
  finally{$('create-wallet').disabled=false;}
 };
 $('copy-address').onclick=async()=>{try{await navigator.clipboard.writeText($('address').textContent);setStatus('Address copied.');}catch{}};
+$('enable-wallet').onclick=()=>{
+ const email=savedEmail();if(!email){setStatus('Enter your Gmail first.');return;}
+ $('email').value=email;$('gate').hidden=false;$('code').focus();
+ setStatus('Request a code, then verify to authorize trading in this browser.');
+ $('send-code').click();
+};
 $('email').value=savedEmail();
 checkExisting();

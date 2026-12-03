@@ -3,7 +3,7 @@ import {pnl,indicators} from './lib/private-simulator.js';
 import {SimulatorAccount} from './lib/simulator-account.js';
 import './manual-order-review-ui.js';
 import {setupFunding} from './funding-ui.js';
-import {setupTerminalLayout} from './lib/terminal-layout.js?v=195';
+import {setupTerminalLayout} from './lib/terminal-layout.js?v=196';
 import {setupAssetsWallets} from './assets-wallet-ui.js';
 import {setupAccountSession} from './lib/account-session-client.js';
 const accountSession=setupAccountSession();
