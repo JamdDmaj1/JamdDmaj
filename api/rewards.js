@@ -14,6 +14,20 @@ function readBody(request) {
 export default async function handler(request, response) {
   const host = request.headers.host || 'www.jamddmaj.com';
   const url = new URL(request.url || '/', `https://${host}`);
+  const origin = String(request.headers.origin || '');
+  const nativeOrigin = ['https://localhost', 'capacitor://localhost', 'http://localhost'].includes(origin);
+  if (nativeOrigin) {
+    response.setHeader('Access-Control-Allow-Origin', origin);
+    response.setHeader('Access-Control-Allow-Headers', 'authorization,content-type');
+    response.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+    response.setHeader('Access-Control-Allow-Credentials', 'true');
+    response.setHeader('Vary', 'Origin');
+  }
+  if ((request.method || 'GET') === 'OPTIONS') {
+    response.statusCode = 204;
+    response.end();
+    return;
+  }
   const suffix = String(url.searchParams.get('path') || '').replace(/^\/+/, '');
   const target = new URL(`https://157-230-54-133.sslip.io/rewards-api/${suffix}`);
 

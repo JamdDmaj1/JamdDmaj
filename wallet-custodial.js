@@ -1,9 +1,12 @@
 const $=id=>document.getElementById(id);
-const API='/api/rewards?path=';
+const IS_NATIVE=globalThis.Capacitor?.isNativePlatform?.()===true||location.protocol==='capacitor:'||location.hostname==='localhost';
+const SERVER=IS_NATIVE?'https://www.jamddmaj.com':'';
+const API=SERVER+'/api/rewards?path=';
+const ACCOUNT_WALLET=SERVER+'/api/account-wallet';
 const apiUrl=path=>API+encodeURIComponent(path);
 const profile=()=>{try{return JSON.parse(localStorage.getItem('jamdV4AccountProfile')||'null')}catch{return null}};
 function savedEmail(){
- try{return String(localStorage.getItem('jamd.custodialEmail')||profile()?.email||'').trim().toLowerCase()}catch{return ''}
+ try{return String(profile()?.email||localStorage.getItem('jamd.custodialEmail')||'').trim().toLowerCase()}catch{return ''}
 }
 function setStatus(text){$('status').textContent=text}
 function showWallet(address,secret=''){
@@ -18,13 +21,13 @@ async function linkAddress(address){
  if(!/^[a-f0-9]{64}$/.test(token))return;
  const headers={Authorization:'Bearer '+token,Accept:'application/json'};
  const read=async()=>{
-  const response=await fetch('/api/account-wallet',{headers,cache:'no-store',credentials:'include'});
+  const response=await fetch(ACCOUNT_WALLET,{headers,cache:'no-store',credentials:IS_NATIVE?'omit':'include'});
   const data=await response.json().catch(()=>({}));
   return response.ok?data?.wallet||null:null;
  };
  try{
   let current=await read();
-  const save=async revision=>fetch('/api/account-wallet',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({address,expectedRevision:revision,explicitApproval:true}),cache:'no-store',credentials:'include'});
+  const save=async revision=>fetch(ACCOUNT_WALLET,{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({address,expectedRevision:revision,explicitApproval:true}),cache:'no-store',credentials:IS_NATIVE?'omit':'include'});
   let response=await save(current?.revision??null);
   if(response.status===409){current=await read();response=await save(current?.revision??null);}
   if(response.ok){try{window.dispatchEvent(new Event('jamd-wallet-changed'))}catch{}}
