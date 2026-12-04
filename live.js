@@ -325,7 +325,16 @@ function renderPositions() {
 }
 
 let liveShareBlob = null;
+let liveShareDataUrl = '';
 let liveShareFilename = 'JamdDmaj-Live-trade.png';
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(reader.error || new Error('PNG export failed.'));
+    reader.readAsDataURL(blob);
+  });
+}
 
 function liveSharePair(symbol) {
   return String(symbol || '').replace(':USDT', '').replace('/USDT', ' / USDT').replace('/USD', ' / USD');
@@ -380,6 +389,7 @@ async function openLiveShareDialog(position, url) {
   const dialog = $('liveShareDialog');
   if (!dialog || !position) return;
   liveShareBlob = await drawLiveShareCard(position, url);
+  liveShareDataUrl = await blobToDataUrl(liveShareBlob);
   liveShareFilename = 'JamdDmaj-Live-' + String(position.symbol || 'trade').replace(/[^A-Za-z0-9]+/g, '-').replace(/-+$/g, '') + '.png';
   $('liveShareUrl').value = url;
   $('liveShareNote').textContent = 'Snapshot of ' + liveSharePair(position.symbol) + ' · unrealized PnL before fees and funding.';
@@ -391,6 +401,7 @@ function closeLiveShareDialog() {
   const dialog = $('liveShareDialog');
   if (dialog?.open) dialog.close();
   liveShareBlob = null;
+  liveShareDataUrl = '';
 }
 
 async function copyLiveShareUrl() {
@@ -400,12 +411,30 @@ async function copyLiveShareUrl() {
 }
 
 async function downloadLiveShareImage() {
+  if (!liveShareDataUrl) {
+    toast('Image is still preparing. Try again in a moment.', true);
+    return;
+  }
+  const link = document.createElement('a');
+  link.href = liveShareDataUrl;
+  link.download = liveShareFilename;
+  link.rel = 'noopener';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  toast('Download started. If nothing happens, tap Open image.');
+}
+
+function openLiveShareImage() {
   if (!liveShareBlob) return;
   const url = URL.createObjectURL(liveShareBlob);
-  const link = document.createElement('a');
-  link.href = url; link.download = liveShareFilename;
-  document.body.appendChild(link); link.click(); link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  const opened = window.open(url, '_blank', 'noopener,noreferrer');
+  if (!opened) {
+    toast('Popup blocked. Allow popups or use Share image.', true);
+    URL.revokeObjectURL(url);
+    return;
+  }
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
 async function shareLiveImage() {
@@ -419,8 +448,9 @@ async function shareLiveImage() {
 $('liveShareClose')?.addEventListener('click', closeLiveShareDialog);
 $('liveShareCopy')?.addEventListener('click', copyLiveShareUrl);
 $('liveShareDownload')?.addEventListener('click', downloadLiveShareImage);
+$('liveShareOpen')?.addEventListener('click', openLiveShareImage);
 $('liveShareImage')?.addEventListener('click', shareLiveImage);
-$('liveShareDialog')?.addEventListener('close', () => { liveShareBlob = null; });
+$('liveShareDialog')?.addEventListener('close', () => { liveShareBlob = null; liveShareDataUrl = ''; });
 
 async function sharePosition(id) {
   try {
@@ -537,6 +567,20 @@ async function loadShare(token) {
 }
 
 function wire() {
+  document.querySelectorAll('[data-help]').forEach(button => {
+    button.addEventListener('click', event => {
+      event.preventDefault();
+      event.stopPropagation();
+      const panel = $('liveConnectHelp');
+      if (!panel) return;
+      const close = document.createElement('button');
+      close.type = 'button'; close.className = 'live-help-close'; close.textContent = 'Got it';
+      close.addEventListener('click', () => { panel.hidden = true; });
+      panel.replaceChildren(document.createTextNode(button.dataset.help || 'Help unavailable.'), close);
+      panel.hidden = false;
+      panel.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+    });
+  });
   $('liveExchange').addEventListener('change', togglePassphrase);
   $('liveGoogleBtn').addEventListener('click', startLiveGoogle);
   $('liveConnectForm').addEventListener('submit', async event => {

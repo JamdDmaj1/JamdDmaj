@@ -61,25 +61,26 @@
         </div>
         <form id="liveConnectForm" autocomplete="off">
           <div class="live-fields two">
-            <label>Exchange
+            <label><span class="live-label">Exchange <button class="live-help" type="button" aria-label="Exchange help" data-help="Choose the exchange where your futures account is. This example uses Bitget.">?</button></span>
               <select id="liveExchange" required></select>
             </label>
-            <label>Account label
-              <input id="liveLabel" maxlength="40" placeholder="Main account">
+            <label><span class="live-label">Account label <button class="live-help" type="button" aria-label="Account label help" data-help="A name only for you. Example: Main Bitget account. It does not change your API permissions.">?</button></span>
+              <input id="liveLabel" maxlength="40" placeholder="Example: Main Bitget account">
             </label>
           </div>
-          <label>API key
-            <input id="liveApiKey" type="password" autocomplete="off" spellcheck="false" required minlength="8" maxlength="200">
+          <label><span class="live-label">API key <button class="live-help" type="button" aria-label="API key help" data-help="Create an API key in Bitget with futures trading enabled and withdrawals disabled. Paste the key here. Example: a long string beginning with bg_.">?</button></span>
+            <div class="live-input-help"><input id="liveApiKey" type="password" autocomplete="off" spellcheck="false" required minlength="8" maxlength="200" placeholder="Paste your Bitget API key"><button class="live-help" type="button" aria-label="API key example" data-help="The API key is public to the exchange, but never share the secret. It usually looks like bg_xxxxxxxxxxxxxxxx.">?</button></div>
           </label>
-          <label>API secret
-            <input id="liveApiSecret" type="password" autocomplete="off" spellcheck="false" required minlength="8" maxlength="400">
+          <label><span class="live-label">API secret <button class="live-help" type="button" aria-label="API secret help" data-help="Bitget shows the secret only once when you create the key. Paste it here exactly. It is encrypted on the server and never stored in this browser.">?</button></span>
+            <div class="live-input-help"><input id="liveApiSecret" type="password" autocomplete="off" spellcheck="false" required minlength="8" maxlength="400" placeholder="Paste the secret shown when you created the key"><button class="live-help" type="button" aria-label="API secret example" data-help="A long private string. Do not use your Bitget login password and never enable withdrawals on this key.">?</button></div>
           </label>
-          <label id="livePassphraseLabel" hidden>API passphrase
-            <input id="livePassphrase" type="password" autocomplete="off" spellcheck="false" maxlength="200">
+          <label id="livePassphraseLabel" hidden><span class="live-label">API passphrase <button class="live-help" type="button" aria-label="Passphrase help" data-help="Some Bitget API keys require a passphrase. Enter the exact passphrase you set when creating the key. If you did not set one, leave it empty.">?</button></span>
+            <div class="live-input-help"><input id="livePassphrase" type="password" autocomplete="off" spellcheck="false" maxlength="200" placeholder="Only if your API key has a passphrase"><button class="live-help" type="button" aria-label="Passphrase example" data-help="Example: the same passphrase you typed in Bitget when creating this API key.">?</button></div>
           </label>
+          <div class="live-help-panel" id="liveConnectHelp" hidden role="status"></div>
           <label class="live-check">
             <input id="liveConsent" type="checkbox" required>
-            <span>I understand automated futures trading can lose money. I will use a trade-only API key without withdrawal permission.</span>
+            <span>I understand automated futures trading can lose money. I will use a trade-only API key without withdrawal permission. <button class="live-help" type="button" aria-label="Consent help" data-help="Withdrawals are never requested. Use a dedicated trade-only API key and enable only futures trading. You can revoke the key in Bitget at any time.">?</button></span>
           </label>
           <button class="live-button primary" id="liveConnectBtn" type="submit">Verify and connect</button>
           <p class="live-fine">Keys are encrypted on the server and are never stored in this browser. Withdrawal permission is never requested.</p>
@@ -139,10 +140,11 @@
 <dialog id="liveShareDialog" class="live-share-dialog">
   <div class="live-share-dialog-inner">
     <div class="live-share-dialog-head"><div><p class="live-kicker">SHARE POSITION</p><h2>Your trade image</h2></div><button class="live-share-close" id="liveShareClose" type="button" aria-label="Close">×</button></div>
-    <canvas id="liveShareCanvas" width="1200" height="675" aria-label="Live position share image"></canvas>
+    <div class="live-share-preview"><canvas id="liveShareCanvas" width="1200" height="675" aria-label="Live position share image"></canvas></div>
     <p class="live-share-note" id="liveShareNote">Snapshot of the position. Unrealized PnL before fees and funding.</p>
     <div class="live-share-link-row"><input id="liveShareUrl" type="text" readonly aria-label="Share link"><button class="live-button ghost" id="liveShareCopy" type="button">Copy link</button></div>
-    <div class="live-share-actions"><button class="live-button primary" id="liveShareDownload" type="button">Download PNG</button><button class="live-button secondary" id="liveShareImage" type="button" hidden>Share image</button></div>
+    <div class="live-share-actions"><button class="live-button primary" id="liveShareDownload" type="button">Download PNG</button><button class="live-button ghost" id="liveShareOpen" type="button">Open image</button><button class="live-button secondary" id="liveShareImage" type="button" hidden>Share image</button></div>
+    <p class="live-share-hint">If your browser blocks the download, tap <b>Open image</b> and save it from the image viewer.</p>
   </div>
 </dialog>
 <div class="live-toast" id="liveToast" role="status" hidden></div>
