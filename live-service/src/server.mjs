@@ -16,7 +16,7 @@ const MAX_BODY = 64 * 1024;
 const CONSENT_VERSION = 'live-risk-v1';
 const DEFAULT_CONFIG = Object.freeze({
   marginUsd: 25, leverage: 5, maxOpen: 1, protectionRoe: 4,
-  dailyLossUsd: 50, maxTradesDay: 3
+  dailyLossUsd: 50, maxTradesDay: 0
 });
 
 function jsonBody(value) {
@@ -361,7 +361,7 @@ export async function startServer({env = process.env} = {}) {
           const maxOpen = parseInteger(body.maxOpen, 1, 10, 'MAX_OPEN');
           const protectionRoe = parseNumber(body.protectionRoe, 0.5, 50, 'PROTECTION');
           const dailyLossUsd = body.dailyLossUsd === undefined ? row.daily_loss_usd : parseNumber(body.dailyLossUsd, 0, 1000, 'DAILY_LOSS');
-          const maxTradesDay = body.maxTradesDay === undefined ? row.max_trades_day : parseInteger(body.maxTradesDay, 1, 20, 'MAX_TRADES');
+          const maxTradesDay = body.maxTradesDay === undefined ? row.max_trades_day : parseInteger(body.maxTradesDay, 0, 20, 'MAX_TRADES');
           const updated = store.updateConfig(accountHash, row.id, {marginUsd, leverage, maxOpen, protectionRoe, dailyLossUsd, maxTradesDay});
           return send(request, response, 200, {ok: true, connection: publicConnection(updated)});
         }
