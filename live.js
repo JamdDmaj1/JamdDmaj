@@ -410,10 +410,25 @@ async function copyLiveShareUrl() {
   toast(url ? 'Share link copied.' : 'Share link unavailable.', !url);
 }
 
+function nativeSaveImagePlugin() {
+  const plugin = window.Capacitor?.Plugins?.SaveImage;
+  return plugin && typeof plugin.save === 'function' ? plugin : null;
+}
+
 async function downloadLiveShareImage() {
   if (!liveShareDataUrl) {
     toast('Image is still preparing. Try again in a moment.', true);
     return;
+  }
+  const nativePlugin = nativeSaveImagePlugin();
+  if (nativePlugin) {
+    try {
+      const saved = await nativePlugin.save({dataUrl: liveShareDataUrl, fileName: liveShareFilename});
+      toast('Saved to ' + (saved?.location || 'Downloads/JamdDmaj'));
+      return;
+    } catch (error) {
+      toast('Native save failed. Trying browser download…', true);
+    }
   }
   const link = document.createElement('a');
   link.href = liveShareDataUrl;

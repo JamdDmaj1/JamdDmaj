@@ -13,6 +13,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AccountSessionPlugin.class);
         registerPlugin(MarketPushPlugin.class);
         registerPlugin(UpdateInstallerPlugin.class);
+        registerPlugin(SaveImagePlugin.class);
         super.onCreate(savedInstanceState);
     }
 }
