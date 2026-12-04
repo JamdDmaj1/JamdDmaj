@@ -201,6 +201,14 @@ export function openStore(path, {now = Date.now} = {}) {
       if (!result.changes) throw Error('LIVE_CONNECTION_NOT_FOUND');
       return this.getConnection(accountHash, id);
     },
+    updateConnectionLabel(accountHash, id, label) {
+      const at = nowMs(now);
+      const result = db.prepare('UPDATE connections SET label=?,updated_at=? WHERE account_hash=? AND id=?')
+        .run(label, at, accountHash, id);
+      if (!result.changes) throw Error('LIVE_CONNECTION_NOT_FOUND');
+      this.audit(accountHash, id, 'CONNECTION_RENAMED', label);
+      return this.getConnection(accountHash, id);
+    },
     updateConfig(accountHash, id, config) {
       const at = nowMs(now);
       return tx(() => {

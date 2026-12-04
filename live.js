@@ -179,7 +179,8 @@ function renderConnections() {
       <div class="live-connection-head">
         <div>
           <div class="live-exchange-name">${esc(labelFor(connection.exchange))}</div>
-          <div class="live-connection-meta">${esc(connection.label)} · ${esc(connection.exchange)}</div>
+          <div class="live-connection-meta">${esc(connection.exchange)}</div>
+          <label class="live-name-field">Account name<input data-field="label" maxlength="40" value="${esc(connection.label)}" aria-label="Account name"></label>
         </div>
         <span class="live-pill">${live ? 'LIVE' : 'PAUSED'}</span>
       </div>
@@ -232,6 +233,7 @@ async function saveConfig(id, card) {
     await api(`/live/connections/${id}/config`, {
       method: 'POST',
       body: {
+        label: String(card.querySelector('[data-field="label"]').value || '').trim(),
         marginUsd: number('marginUsd'),
         leverage: number('leverage'),
         maxOpen: number('maxOpen'),

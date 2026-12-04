@@ -356,6 +356,8 @@ export async function startServer({env = process.env} = {}) {
         if (action === 'config' && request.method === 'POST') {
           if (!allowWrite(accountHash)) throw Object.assign(Error('LIVE_RATE_LIMITED'), {status: 429});
           const body = await readBody(request);
+          const label = body.label === undefined ? row.label : String(body.label || '').trim().slice(0, 40);
+          if (!label) throw Object.assign(Error('LIVE_LABEL_REQUIRED'), {status: 400});
           const marginUsd = parseNumber(body.marginUsd, 10, 1000, 'MARGIN');
           const leverage = parseInteger(body.leverage, 1, 20, 'LEVERAGE');
           const maxOpen = parseInteger(body.maxOpen, 1, 10, 'MAX_OPEN');
@@ -363,7 +365,8 @@ export async function startServer({env = process.env} = {}) {
           const dailyLossUsd = body.dailyLossUsd === undefined ? row.daily_loss_usd : parseNumber(body.dailyLossUsd, 0, 1000, 'DAILY_LOSS');
           const maxTradesDay = body.maxTradesDay === undefined ? row.max_trades_day : parseInteger(body.maxTradesDay, 0, 20, 'MAX_TRADES');
           const updated = store.updateConfig(accountHash, row.id, {marginUsd, leverage, maxOpen, protectionRoe, dailyLossUsd, maxTradesDay});
-          return send(request, response, 200, {ok: true, connection: publicConnection(updated)});
+          const renamed = label !== row.label ? store.updateConnectionLabel(accountHash, row.id, label) : updated;
+          return send(request, response, 200, {ok: true, connection: publicConnection(renamed)});
         }
         if (action === 'live' && request.method === 'POST') {
           if (!allowWrite(accountHash)) throw Object.assign(Error('LIVE_RATE_LIMITED'), {status: 429});
