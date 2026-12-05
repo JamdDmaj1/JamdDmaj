@@ -39,7 +39,7 @@ async function fixture(t,{nativeInput=true,withBackup=true,timeout=false}={}){
   sendRequest:async(method,params)=>{assert.equal(method,'sendTransaction');sends++;if(timeout)throw Error('MOCK_TIMEOUT');return bs58.encode(Buffer.from(params[0],'base64').subarray(1,65));},
   fetchImpl:async()=>{builds++;return Response.json({ok:true,preparation:chain.preparation});},isRunning:()=>running,now};
  const service=createBotWalletSwapService(options),who={ownerAccountHash,walletAddress};
- return {root,common,who,service,options,controls,journal,riskJournal,backupRegistry,operatorDirectory,backupOptions,chain,sends:()=>sends,builds:()=>builds,failSimulations:n=>{simulationFailures=n;},expire:()=>{clock+=16000;},stop:()=>{running=false;}};
+ return {root,common,who,service,options,controls,journal,riskJournal,backupRegistry,operatorDirectory,backupOptions,chain,sends:()=>sends,builds:()=>builds,failSimulations:n=>{simulationFailures=n;},expire:()=>{clock+=61000;},stop:()=>{running=false;}};
 }
 for(const nativeInput of [true,false])test('exclusive bot wallet review → real fixture custody signature → one mocked send → finalized recovery '+nativeInput,async t=>{
  const f=await fixture(t,{nativeInput}),review=await f.service.prepare({...f.who,direction:nativeInput?'SOL_TO_USDC':'USDC_TO_SOL',amount:nativeInput?'0.1':'10'});
