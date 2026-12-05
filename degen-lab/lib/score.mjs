@@ -51,6 +51,7 @@ export function normalizeCandidate({mint, profile = {}, pair, rug = {}}) {
     top10Pct: top10,
     creatorBalance: finite(report?.creatorBalance),
     supply: finite(token?.supply),
+    decimals: Number.isInteger(Number(token?.decimals)) ? Number(token.decimals) : null,
     socials: socials.filter(item => item && item.url).map(item => ({type: String(item.type || ''), url: String(item.url)})),
     websites: websites.filter(item => item && item.url).map(item => ({type: String(item.label || 'website'), url: String(item.url)})),
     profileLinks: profileLinks.filter(item => item && item.url).map(item => ({type: String(item.label || item.type || ''), url: String(item.url)})),

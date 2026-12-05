@@ -1,0 +1,33 @@
+[2026-12-05T04:37:55.772Z] cycle=1 scan=0 paper=0
+DEGEN LAB | 2026-12-05T04:37:58.004Z | read-only | candidates 10
+score  safe  mom  age   liqUSD   LP%   top10  symbol        flags
+   99   100   96    87m    18034  100%    22%  NONCE        AUTO
+   96   100   88    69m    19535  100%    20%  PQSB         AUTO
+DEGEN PAPER | open 1 | closed 2 | wins 2
+OPEN   QBTC         entry 0.0005976 last 0.0006004 pnl% 0.47 
+CLOSED PQSB         entry 0.00005524 last 0.00008472 pnl% 53.37 TAKE_PROFIT
+CLOSED NONCE        entry 0.00004109 last 0.00006034 pnl% 46.85 TAKE_PROFIT
+
+
+[2026-12-05T04:38:10.163Z] cycle=1 scan=0 paper=0
+DEGEN LAB | 2026-12-05T04:38:14.790Z | read-only | candidates 10
+score  safe  mom  age   liqUSD   LP%   top10  symbol        flags
+   99   100   96    87m    18034  100%    21%  NONCE        AUTO
+   96   100   88    69m    19511  100%    19%  PQSB         AUTO
+DEGEN PAPER | open 1 | closed 2 | wins 2
+OPEN   QBTC         entry 0.0005976 last 0.0006004 pnl% 0.47 
+CLOSED PQSB         entry 0.00005524 last 0.00008472 pnl% 53.37 TAKE_PROFIT
+CLOSED NONCE        entry 0.00004109 last 0.00006034 pnl% 46.85 TAKE_PROFIT
+
+
+[2026-12-05T04:40:15.186Z] cycle=2 scan=0 paper=0
+DEGEN LAB | 2026-12-05T04:40:19.095Z | read-only | candidates 10
+score  safe  mom  age   liqUSD   LP%   top10  symbol        flags
+   99   100   96    89m    18119  100%    20%  NONCE        AUTO
+   94   100   82    71m    17878  100%    17%  PQSB         AUTO
+DEGEN PAPER | open 1 | closed 2 | wins 2
+OPEN   QBTC         entry 0.0005976 last 0.0005597 pnl% -6.34 
+CLOSED PQSB         entry 0.00005524 last 0.00008472 pnl% 53.37 TAKE_PROFIT
+CLOSED NONCE        entry 0.00004109 last 0.00006034 pnl% 46.85 TAKE_PROFIT
+
+

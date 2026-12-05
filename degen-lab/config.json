@@ -1,0 +1,15 @@
+{
+  "enabled": false,
+  "mode": "paper",
+  "amountUsd": 10,
+  "takeProfitPct": 40,
+  "stopLossPct": 25,
+  "maxHoldMinutes": 30,
+  "maxOpenPositions": 3,
+  "minSafetyScore": 70,
+  "minLiquidityUsd": 8000,
+  "minLpLockedPct": 85,
+  "maxTop10Pct": 40,
+  "requireSocial": true,
+  "requireBuyPressure5m": true
+}

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#071018">
+<title>Degen · JamdDmaj</title>
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="stylesheet" href="/degen.css?v=1">
+</head>
+<body>
+<main class="degen-shell">
+  <header class="degen-top">
+    <a class="degen-back" href="./private-simulator.html#view=assets" aria-label="Back to Assets">‹ Assets</a>
+    <div class="degen-brand"><span class="degen-mark">JD</span><div><strong>Degen</strong><small>Automatic new-token execution</small></div></div>
+    <span class="degen-status" id="degenStatus">Loading</span>
+  </header>
+
+  <section class="degen-balance">
+    <div><small>Custodial wallet</small><strong id="degenAddress">—</strong></div>
+    <div class="degen-balance-grid">
+      <div><span>SOL</span><b id="degenSol">—</b></div>
+      <div><span>USDC</span><b id="degenUsdc">—</b></div>
+    </div>
+  </section>
+
+  <section class="degen-card">
+    <div class="degen-head"><div><p class="degen-kicker">AUTOMATION</p><h2>Risk settings</h2></div><span class="degen-badge" id="degenMode">—</span></div>
+    <p class="degen-copy">The server scans new Solana tokens and only buys when liquidity, contract and holder checks pass. The engine sells at your take-profit or stop-loss. Disabling stops new buys; existing positions remain monitored.</p>
+    <form id="degenForm" class="degen-form">
+      <label>Amount per buy (USD)<input id="degenAmount" type="number" min="0.5" max="100" step="0.5" inputmode="decimal" required></label>
+      <label>Take profit (%)<input id="degenTp" type="number" min="1" max="500" step="1" inputmode="decimal" required></label>
+      <label>Stop loss (%)<input id="degenSl" type="number" min="1" max="90" step="1" inputmode="decimal" required></label>
+      <label>Maximum daily spend (USD)<input id="degenDaily" type="number" min="0.5" max="500" step="0.5" inputmode="decimal" required></label>
+      <label class="degen-check"><input id="degenEnabled" type="checkbox"><span>Enable automatic execution</span></label>
+      <button class="degen-primary" id="degenSave" type="submit">Save settings</button>
+      <p class="degen-note" id="degenSaveNote" role="status"></p>
+    </form>
+  </section>
+
+  <section class="degen-card">
+    <div class="degen-head"><div><p class="degen-kicker">POSITIONS</p><h2>Automatic trades</h2></div><span class="degen-badge" id="degenCount">0</span></div>
+    <div id="degenPositions" class="degen-positions"><p class="degen-empty">No automatic trades yet.</p></div>
+  </section>
+
+  <section class="degen-card">
+    <div class="degen-head"><div><p class="degen-kicker">LIVE FILTER</p><h2>New token candidates</h2></div><button class="degen-ghost" id="degenRefresh" type="button">Refresh</button></div>
+    <div id="degenCandidates" class="degen-candidates"><p class="degen-empty">Loading candidates…</p></div>
+    <p class="degen-note">Paper-style scoring is read-only. A candidate only becomes a real buy if it passes every automatic gate.</p>
+  </section>
+
+  <section class="degen-warning">
+    <strong>High risk.</strong> New tokens can lose 100%. Only deposit what you can afford to lose. Automatic execution uses the custodial wallet linked to your Gmail; the native wallet is separate.
+  </section>
+</main>
+<script type="module" src="/degen.js?v=1"></script>
+</body>
+</html>

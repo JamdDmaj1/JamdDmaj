@@ -1,0 +1,8 @@
+{
+  "name": "jamddmaj-degen-service",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@solana/web3.js": "^1.98.4"
+  }
+}

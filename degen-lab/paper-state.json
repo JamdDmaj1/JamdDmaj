@@ -29,8 +29,8 @@
         "hasCommunity": true,
         "reasons": []
       },
-      "lastPriceUsd": 0.0005987,
-      "lastPnlPct": 0.18
+      "lastPriceUsd": 0.0005556,
+      "lastPnlPct": -7.03
     },
     {
       "mint": "DiuqGHDN5A8ov2XMEHzCZv7UXUtUGL7PUN7YgbWFpump",
@@ -43,7 +43,7 @@
       "takeProfitPct": 40,
       "stopLossPct": 25,
       "maxHoldMinutes": 30,
-      "status": "OPEN",
+      "status": "CLOSED",
       "autoEligible": false,
       "score": {
         "safetyScore": 85,
@@ -64,8 +64,12 @@
           "liquidity below $15k"
         ]
       },
-      "lastPriceUsd": 0.00006033,
-      "lastPnlPct": 9.21
+      "lastPriceUsd": 0.00008472,
+      "lastPnlPct": 53.37,
+      "closeReason": "TAKE_PROFIT",
+      "closedAt": "2026-12-05T04:31:52.003Z",
+      "exitPriceUsd": 0.00008472,
+      "pnlUsd": 4.98
     },
     {
       "mint": "3yuAVEFvdRCgJ9UrxCp4RsdgbaHqBRDvLJiDtbvipump",
@@ -78,7 +82,7 @@
       "takeProfitPct": 40,
       "stopLossPct": 25,
       "maxHoldMinutes": 30,
-      "status": "OPEN",
+      "status": "CLOSED",
       "autoEligible": true,
       "score": {
         "safetyScore": 85,
@@ -98,9 +102,43 @@
           "liquidity below $15k"
         ]
       },
-      "lastPriceUsd": 0.0000407,
-      "lastPnlPct": -0.95
+      "lastPriceUsd": 0.00006034,
+      "lastPnlPct": 46.85,
+      "closeReason": "TAKE_PROFIT",
+      "closedAt": "2026-12-05T04:31:52.085Z",
+      "exitPriceUsd": 0.00006034,
+      "pnlUsd": 4.34
+    },
+    {
+      "mint": "AVpQkrHppUY1BYiw38Zq9E5pTUkEaBtkTsNePLstpump",
+      "symbol": "VOLTAGEMS",
+      "entryPriceUsd": 0.00007307,
+      "usd": 10,
+      "tokens": 134117.96907075407,
+      "feeUsd": 0.05,
+      "openedAt": "2026-12-05T04:48:06.359Z",
+      "takeProfitPct": 40,
+      "stopLossPct": 25,
+      "maxHoldMinutes": 30,
+      "status": "OPEN",
+      "autoEligible": true,
+      "score": {
+        "safetyScore": 100,
+        "momentumScore": 82,
+        "degenScore": 94,
+        "grade": "A",
+        "eligible": true,
+        "autoEligible": true,
+        "paperEligible": true,
+        "gateReasons": [],
+        "buyRatio": 0.547,
+        "hasTwitter": true,
+        "hasCommunity": true,
+        "reasons": []
+      },
+      "lastPriceUsd": 0.00006891,
+      "lastPnlPct": -5.69
     }
   ],
-  "updatedAt": "2026-12-05T04:28:37.254Z"
+  "updatedAt": "2026-12-05T04:48:45.466Z"
 }

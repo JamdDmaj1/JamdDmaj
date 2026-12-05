@@ -14,6 +14,7 @@ if (!existsSync(latestPath)) {
   process.exit(1);
 }
 const scan = JSON.parse(readFileSync(latestPath, 'utf8'));
+const config = JSON.parse(readFileSync(join(ROOT, 'config.json'), 'utf8'));
 let state = {mode: 'paper-only', createdAt: new Date().toISOString(), positions: []};
 if (existsSync(STATE)) state = JSON.parse(readFileSync(STATE, 'utf8'));
 state.mode = 'paper-only';
@@ -28,13 +29,14 @@ const priceOf = async mint => {
 // Open one paper position per eligible token, never duplicate an open mint.
 for (const row of scan.rows || []) {
   if (!row?.scores?.paperEligible || !row?.candidate) continue;
+  if (state.positions.filter(open).length >= Number(config.maxOpenPositions || 3)) break;
   const c = row.candidate;
-  if (state.positions.some(p => p.mint === c.mint && open(p))) continue;
+  if (state.positions.some(p => p.mint === c.mint)) continue;
   state.positions.push({
     mint: c.mint, symbol: c.symbol, entryPriceUsd: c.priceUsd,
-    usd: 10, tokens: (10 / c.priceUsd) * 0.98, feeUsd: 0.05,
-    openedAt: new Date().toISOString(), takeProfitPct: 40, stopLossPct: 25,
-    maxHoldMinutes: 30, status: 'OPEN', autoEligible: row.scores.autoEligible === true, score: row.scores
+    usd: Number(config.amountUsd || 10), tokens: (Number(config.amountUsd || 10) / c.priceUsd) * 0.98, feeUsd: Number(config.amountUsd || 10) * 0.005,
+    openedAt: new Date().toISOString(), takeProfitPct: Number(config.takeProfitPct || 40), stopLossPct: Number(config.stopLossPct || 25),
+    maxHoldMinutes: Number(config.maxHoldMinutes || 30), status: 'OPEN', autoEligible: row.scores.autoEligible === true, score: row.scores
   });
 }
 
