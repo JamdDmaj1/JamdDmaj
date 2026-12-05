@@ -6,6 +6,7 @@ import {join} from 'node:path';
 import {loadCustodialWallet, readEnv} from './lib/custody.mjs';
 import {quote, prepareSwap, signAndSend, solUsdPrice} from './lib/jupiter.mjs';
 import {scanDegen} from './lib/scanner.mjs';
+import {sendDegen,openMessage,closeMessage} from './lib/notify.mjs';
 import {tokenPairs, bestPair, rugReport} from '../degen-lab/lib/sources.mjs';
 import {normalizeCandidate, scoreCandidate} from '../degen-lab/lib/score.mjs';
 
@@ -85,6 +86,7 @@ async function buy() {
     buySignature: sent.signature, status: 'OPEN'
   };
   state.positions.push(position); saveState();
+  void sendDegen(openMessage(position)).then(result => { if (!result.ok) console.log('notify failed', result.error); }).catch(() => {});
   console.log('BOUGHT', sent.signature, sent.confirmed ? 'confirmed' : 'pending');
 }
 
@@ -113,6 +115,7 @@ async function monitor() {
     const sent = await signAndSend({swapTransaction: prepared.swapTransaction, keypair: owner.keypair, rpcUrl});
     position.status = 'CLOSED'; position.closeReason = reason; position.pnlPct = position.lastPnlPct;
     position.closedAt = new Date().toISOString(); position.sellSignature = sent.signature;
+    void sendDegen(closeMessage(position)).then(result => { if (!result.ok) console.log('notify failed', result.error); }).catch(() => {});
     console.log('SOLD', position.symbol, sent.signature);
   }
   saveState();

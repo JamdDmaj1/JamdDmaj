@@ -11,7 +11,9 @@ export default async function handler(request) {
   if (!text) return Response.json({error: {code: 'message_required'}}, {status: 400});
   const token = process.env.TELEGRAM_BOT_TOKEN || '';
   const chatId = process.env.TELEGRAM_AUTOTRADES_CHAT_ID || process.env.TELEGRAM_CHAT_ID || '';
-  const threadId = Number(process.env.TELEGRAM_AUTOTRADES_THREAD_ID || process.env.TELEGRAM_SIGNAL_THREAD_ID || 0) || null;
+  const requestedThread = Number(body.threadId) || 0;
+  const degenThread = 2781;
+  const threadId = requestedThread === degenThread ? degenThread : Number(process.env.TELEGRAM_AUTOTRADES_THREAD_ID || process.env.TELEGRAM_SIGNAL_THREAD_ID || 0) || null;
   if (!token || !chatId) return Response.json({error: {code: 'telegram_not_configured'}}, {status: 503});
   const upstream = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: 'POST',

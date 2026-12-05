@@ -75,7 +75,7 @@ const server = http.createServer(async (request, response) => {
     if (url.pathname === '/candidates' && request.method === 'GET') {
       const rows = await scanDegen(10);
       return send(request, response, 200, {ok: true, candidates: rows.map(row => ({
-        symbol: row.candidate.symbol, mint: row.candidate.mint, safety: row.scores.safetyScore,
+        symbol: row.candidate.symbol, name: row.candidate.name, mint: row.candidate.mint, pairAddress: row.candidate.pairAddress, dex: row.candidate.dex, priceUsd: row.candidate.priceUsd, marketCap: row.candidate.marketCap, fdv: row.candidate.fdv, volume1h: row.candidate.volume1h, change1h: row.candidate.change1h, ageMinutes: row.candidate.ageMinutes, socials: row.candidate.socials, websites: row.candidate.websites, profileLinks: row.candidate.profileLinks, safety: row.scores.safetyScore,
         momentum: row.scores.momentumScore, score: row.scores.degenScore, eligible: row.scores.autoEligible,
         liquidityUsd: row.candidate.liquidityUsd, lpLockedPct: row.candidate.lpLockedPct,
         top10Pct: row.candidate.top10Pct, reason: row.scores.autoEligible ? 'AUTO' : (row.scores.gateReasons?.[0] || 'filtered')
@@ -91,14 +91,16 @@ const server = http.createServer(async (request, response) => {
       const takeProfitPct = Number(input.takeProfitPct);
       const stopLossPct = Number(input.stopLossPct);
       const maxDailyUsd = Number(input.maxDailyUsd);
+      const maxOpen = Number(input.maxOpen ?? 1);
+      if (!Number.isInteger(maxOpen) || maxOpen < 1 || maxOpen > 10) return send(request, response, 400, {ok: false, error: 'invalid_max_open'});
       if (!(amountUsd >= 0.5 && amountUsd <= 100) || !(takeProfitPct >= 1 && takeProfitPct <= 500) || !(stopLossPct >= 1 && stopLossPct <= 90) || !(maxDailyUsd >= amountUsd && maxDailyUsd <= 500)) {
         return send(request, response, 400, {ok: false, error: 'invalid_config'});
       }
       const enabled = input.enabled === true;
       const mode = enabled ? 'live' : 'dry-run';
-      const next = {...cfg, amountUsd, takeProfitPct, stopLossPct, maxDailyUsd, enabled, mode};
+      const next = {...cfg, amountUsd, takeProfitPct, stopLossPct, maxDailyUsd, maxOpen, enabled, mode};
       writeFileSync(CONFIG, JSON.stringify(next, null, 2));
-      return send(request, response, 200, {ok: true, config: {amountUsd, takeProfitPct, stopLossPct, maxDailyUsd, enabled, mode}});
+      return send(request, response, 200, {ok: true, config: {amountUsd, takeProfitPct, stopLossPct, maxDailyUsd, maxOpen, enabled, mode}});
     }
     return send(request, response, 404, {ok: false, error: 'not_found'});
   } catch (error) {

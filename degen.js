@@ -3,20 +3,22 @@ const $ = id => document.getElementById(id);
 const token = () => localStorage.getItem('rewardsToken') || '';
 const fmt = value => Number(value || 0).toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
 const money = value => Number(value || 0).toLocaleString('en-US', {maximumFractionDigits: 2});
+let candidates = [];
 
-function authHeaders(json = false) {
-  return {
-    Accept: 'application/json',
-    ...(token() ? {Authorization: `Bearer ${token()}`} : {}),
-    ...(json ? {'Content-Type': 'application/json'} : {})
-  };
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch]));
 }
-
+function authHeaders(json = false) {
+  return {Accept: 'application/json', ...(token() ? {Authorization: `Bearer ${token()}`} : {}), ...(json ? {'Content-Type': 'application/json'} : {})};
+}
 async function get(path, options = {}) {
   const response = await fetch(API + path, {cache: 'no-store', ...options, signal: AbortSignal.timeout(30000)});
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data?.error || `HTTP ${response.status}`);
   return data;
+}
+function external(url) {
+  return /^https?:\/\//i.test(String(url || '')) ? String(url) : '';
 }
 
 function renderStatus(data) {
@@ -32,26 +34,60 @@ function renderStatus(data) {
     $('degenTp').value = cfg.takeProfitPct ?? 40;
     $('degenSl').value = cfg.stopLossPct ?? 25;
     $('degenDaily').value = cfg.maxDailyUsd ?? 2;
+    $('degenMaxOpen').value = cfg.maxOpen ?? 1;
     $('degenEnabled').checked = cfg.enabled === true;
     $('degenForm').dataset.loaded = '1';
   }
   const positions = Array.isArray(data.positions) ? data.positions : [];
   $('degenCount').textContent = String(positions.length);
   const host = $('degenPositions');
-  if (!positions.length) {
-    host.innerHTML = '<p class="degen-empty">No automatic trades yet.</p>';
-    return;
-  }
-  host.innerHTML = positions.slice().reverse().map(position => {
+  if (!positions.length) { host.innerHTML = '<p class="degen-empty">No automatic trades yet.</p>'; return; }
+  host.innerHTML = positions.slice().reverse().map((position, index) => {
     const pnl = position.pnlPct ?? position.lastPnlPct;
     const cls = Number(pnl) >= 0 ? 'positive' : 'negative';
-    return `<div class="degen-row"><div><strong>${escapeHtml(position.symbol || '—')}</strong><small>${escapeHtml(position.status || '')} · entry $${Number(position.entryPriceUsd || 0).toPrecision(5)} · ${escapeHtml(position.closeReason || 'monitoring')}</small></div><div class="degen-pnl ${cls}">${Number.isFinite(Number(pnl)) ? (Number(pnl) >= 0 ? '+' : '') + Number(pnl).toFixed(2) + '%' : '—'}</div></div>`;
+    return `<button class="degen-row degen-click" type="button" data-position="${index}"><div><strong>${escapeHtml(position.symbol || '—')}</strong><small>${escapeHtml(position.status || '')} · entry $${Number(position.entryPriceUsd || 0).toPrecision(5)} · ${escapeHtml(position.closeReason || 'monitoring')}</small></div><div class="degen-pnl ${cls}">${Number.isFinite(Number(pnl)) ? (Number(pnl) >= 0 ? '+' : '') + Number(pnl).toFixed(2) + '%' : '—'}</div></button>`;
   }).join('');
+  host.querySelectorAll('[data-position]').forEach(button => button.addEventListener('click', () => {
+    const position = positions.slice().reverse()[Number(button.dataset.position)];
+    showToken({...position, position: true});
+  }));
 }
 
-function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, character => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[character]));
+function linksFor(item) {
+  const links = [...(item.socials || []), ...(item.websites || []), ...(item.profileLinks || [])]
+    .map(link => ({label: String(link.type || link.label || 'Link'), url: external(link.url)}))
+    .filter(link => link.url);
+  const seen = new Set();
+  return links.filter(link => !seen.has(link.url) && seen.add(link.url));
 }
+
+function showToken(item) {
+  const links = linksFor(item);
+  const chart = external(`https://dexscreener.com/solana/${item.pairAddress || item.mint}`);
+  const body = $('degenModalBody');
+  body.innerHTML = `<p class="degen-kicker">${item.position ? 'POSITION' : 'TOKEN DETAIL'}</p><h2 id="degenModalTitle">${escapeHtml(item.symbol || item.name || 'Token')}</h2>
+    <p class="degen-modal-sub">${escapeHtml(item.name || '')}</p>
+    <div class="degen-detail-grid">
+      <div><span>Address</span><b class="mono">${escapeHtml(item.mint || '—')}</b></div>
+      <div><span>Market cap</span><b>${item.marketCap ? '$' + money(item.marketCap) : '—'}</b></div>
+      <div><span>FDV</span><b>${item.fdv ? '$' + money(item.fdv) : '—'}</b></div>
+      <div><span>Liquidity</span><b>${item.liquidityUsd ? '$' + money(item.liquidityUsd) : '—'}</b></div>
+      <div><span>Price</span><b>${item.priceUsd ? '$' + Number(item.priceUsd).toPrecision(5) : '—'}</b></div>
+      <div><span>Age</span><b>${item.ageMinutes != null ? Math.round(item.ageMinutes) + 'm' : '—'}</b></div>
+      <div><span>LP locked</span><b>${item.lpLockedPct != null ? Math.round(item.lpLockedPct) + '%' : '—'}</b></div>
+      <div><span>Top-10</span><b>${item.top10Pct != null ? Math.round(item.top10Pct) + '%' : '—'}</b></div>
+    </div>
+    ${item.position ? `<p class="degen-modal-line">Entry $${Number(item.entryPriceUsd || 0).toPrecision(6)} · ${escapeHtml(item.status || '')} · PnL ${Number(item.pnlPct ?? item.lastPnlPct ?? 0).toFixed(2)}%</p>` : ''}
+    <div class="degen-modal-actions"><button class="degen-ghost" id="degenCopy" type="button">Copy address</button>${chart ? `<a class="degen-ghost" href="${escapeHtml(chart)}" target="_blank" rel="noopener">Open chart</a>` : ''}</div>
+    ${links.length ? `<div class="degen-links">${links.map(link => `<a href="${escapeHtml(link.url)}" target="_blank" rel="noopener">${escapeHtml(link.label)}</a>`).join('')}</div>` : '<p class="degen-empty">No social links reported.</p>'}
+    ${item.buySignature ? `<p class="degen-tx">Buy tx: ${escapeHtml(item.buySignature)}</p>` : ''}
+    ${item.sellSignature ? `<p class="degen-tx">Sell tx: ${escapeHtml(item.sellSignature)}</p>` : ''}`;
+  $('degenModal').hidden = false;
+  $('degenCopy')?.addEventListener('click', async () => { try { await navigator.clipboard.writeText(item.mint || ''); $('degenCopy').textContent = 'Copied'; } catch {} });
+}
+
+$('degenModalClose').addEventListener('click', () => { $('degenModal').hidden = true; });
+$('degenModal').addEventListener('click', event => { if (event.target === $('degenModal')) $('degenModal').hidden = true; });
 
 async function loadStatus() {
   try { renderStatus(await get('/status')); }
@@ -62,9 +98,10 @@ async function loadCandidates() {
   const host = $('degenCandidates');
   try {
     const data = await get('/candidates');
-    const rows = Array.isArray(data.candidates) ? data.candidates : [];
-    if (!rows.length) { host.innerHTML = '<p class="degen-empty">No candidates right now.</p>'; return; }
-    host.innerHTML = rows.map(row => `<div class="degen-row"><div><strong>${escapeHtml(row.symbol)}</strong><small>Safety ${row.safety}/100 · Momentum ${row.momentum}/100 · LP ${row.lpLockedPct == null ? '?' : Math.round(row.lpLockedPct)}% · Top10 ${Math.round(row.top10Pct)}%</small></div><div class="degen-pnl ${row.eligible ? 'positive' : 'negative'}">${row.eligible ? 'AUTO' : escapeHtml(row.reason)}</div></div>`).join('');
+    candidates = Array.isArray(data.candidates) ? data.candidates : [];
+    if (!candidates.length) { host.innerHTML = '<p class="degen-empty">No candidates right now.</p>'; return; }
+    host.innerHTML = candidates.map((row, index) => `<button class="degen-row degen-click" type="button" data-candidate="${index}"><div><strong>${escapeHtml(row.symbol)}</strong><small>MC $${money(row.marketCap)} · Safety ${row.safety}/100 · Momentum ${row.momentum}/100 · LP ${row.lpLockedPct == null ? '?' : Math.round(row.lpLockedPct)}% · Top10 ${Math.round(row.top10Pct)}%</small></div><div class="degen-pnl ${row.eligible ? 'positive' : 'negative'}">${row.eligible ? 'AUTO' : escapeHtml(row.reason)}</div></button>`).join('');
+    host.querySelectorAll('[data-candidate]').forEach(button => button.addEventListener('click', () => showToken(candidates[Number(button.dataset.candidate)])));
   } catch (error) {
     host.innerHTML = `<p class="degen-empty">${escapeHtml(error.message || 'Could not load candidates')}</p>`;
   }
@@ -77,27 +114,21 @@ $('degenForm').addEventListener('submit', async event => {
   const enabled = $('degenEnabled').checked;
   if (enabled && !window.confirm('Enable real automatic buys with the custodial wallet? New tokens can lose 100%.')) return;
   const button = $('degenSave');
-  button.disabled = true;
-  note.textContent = 'Saving…';
+  button.disabled = true; note.textContent = 'Saving…';
   try {
     await get('/config', {
-      method: 'POST',
-      headers: authHeaders(true),
+      method: 'POST', headers: authHeaders(true),
       body: JSON.stringify({
-        amountUsd: Number($('degenAmount').value),
-        takeProfitPct: Number($('degenTp').value),
-        stopLossPct: Number($('degenSl').value),
-        maxDailyUsd: Number($('degenDaily').value),
-        enabled
+        amountUsd: Number($('degenAmount').value), takeProfitPct: Number($('degenTp').value),
+        stopLossPct: Number($('degenSl').value), maxDailyUsd: Number($('degenDaily').value),
+        maxOpen: Number($('degenMaxOpen').value), enabled
       })
     });
     note.textContent = enabled ? 'Automatic execution enabled.' : 'Automatic execution paused.';
+    $('degenForm').dataset.loaded = '';
     await loadStatus();
-  } catch (error) {
-    note.textContent = String(error.message || error);
-  } finally {
-    button.disabled = false;
-  }
+  } catch (error) { note.textContent = String(error.message || error); }
+  finally { button.disabled = false; }
 });
 
 $('degenRefresh').addEventListener('click', () => { void loadCandidates(); });
