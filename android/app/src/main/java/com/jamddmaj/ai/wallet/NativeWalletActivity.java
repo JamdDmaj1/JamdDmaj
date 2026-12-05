@@ -87,13 +87,13 @@ public final class NativeWalletActivity extends Activity {
         shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));setContentView(shell);shell.requestApplyInsets();
         label(root,text("Tus activos","Your assets"),24);
         label(root,text("Billetera propia · separada de Bitget y del simulador.","Own wallet · separate from Bitget and simulation."),16);
-        label(root,text("Integración en verificación. No deposites hasta que el envío y la recuperación estén habilitados y comprobados.","Integration under verification. Do not deposit until sending and recovery are enabled and verified."),16);
+        label(root,text("Wallet nativa en Solana mainnet. Empieza con una cantidad pequeña de prueba y conserva SOL para comisiones.","Native wallet on Solana mainnet. Start with a small test amount and keep SOL for fees."),16);
         accounts=new LinearLayout(this);accounts.setOrientation(LinearLayout.VERTICAL);root.addView(accounts);
         addresses=label(root,"",17);addresses.setTextIsSelectable(true);
         status=label(root,"",16);
         accessCheckStatus=label(root,"",16);accessCheckStatus.setTag("native-wallet-access-check-result");
         LinearLayout receiveSection=section(root,text("Recibir · elegir red","Receive · choose network"));
-        action(receiveSection,text("Ver dirección para recibir SOL","View SOL receiving address"),()->receive(WalletNetwork.SOLANA_MAINNET));
+        action(receiveSection,text("Ver dirección Solana para recibir SOL o USDC","View Solana address to receive SOL or USDC"),()->receive(WalletNetwork.SOLANA_MAINNET));
         action(receiveSection,text("Ver dirección para recibir BNB","View BNB receiving address"),()->receive(WalletNetwork.BNB_MAINNET));
         backupSection=section(root,text("Crear o recuperar billetera","Create or recover wallet"));
         walletName=field(backupSection,text("Nombre de la billetera","Wallet name"),false);
@@ -229,8 +229,8 @@ public final class NativeWalletActivity extends Activity {
         NativeWalletProfiles.Profile profile=selectedProfile;
         if(profile==null){status.setText(text("Desbloquea primero la billetera para verificar su dirección.","Unlock the wallet first to verify its address."));return;}
         final long ticket=epoch;String address=profile.address(network);
-        String chain=network==WalletNetwork.SOLANA_MAINNET?"Solana mainnet · SOL":"BNB Smart Chain · BNB (56)";
-        String warning=text("Esta pantalla aún está en verificación. No deposites todavía.\n\nRed: ","This screen is still under verification. Do not deposit yet.\n\nNetwork: ")+chain+
+        String chain=network==WalletNetwork.SOLANA_MAINNET?"Solana mainnet · SOL / USDC":"BNB Smart Chain · BNB (56)";
+        String warning=text("Solo envía activos de Solana mainnet a esta dirección. Empieza con una cantidad pequeña de prueba.\n\nRed: ","Only send Solana mainnet assets to this address. Start with a small test amount.\n\nNetwork: ")+chain+
             "\n\n"+address+"\n\n"+text("No uses redes de prueba ni envíes desde una red distinta. La misma apariencia de dirección no significa que las redes sean intercambiables.","Do not use test networks or send from a different chain. Similar-looking addresses do not make networks interchangeable.");
         WalletReviewDialog.show(this,text("Dirección de tu billetera","Your wallet address"),warning,text("Copiar dirección","Copy address"),()->{
                 if(ticket!=epoch||selectedProfile!=profile)return;

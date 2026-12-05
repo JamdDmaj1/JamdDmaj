@@ -1,0 +1,598 @@
+{
+  "generatedAt": "2026-12-05T04:27:14.808Z",
+  "mode": "research/paper-only",
+  "count": 9,
+  "rows": [
+    {
+      "candidate": {
+        "mint": "DiuqGHDN5A8ov2XMEHzCZv7UXUtUGL7PUN7YgbWFpump",
+        "symbol": "PQSB",
+        "name": "Practical Quantum Safe Bitcoin",
+        "pairAddress": "9CsLpy29bUEwHYszPNXZavi4ni1Ro5J7dX2DLy2v5rx5",
+        "dex": "pumpswap",
+        "quote": "SOL",
+        "priceUsd": 0.00006304,
+        "liquidityUsd": 15414.54,
+        "fdv": 63049,
+        "marketCap": 63049,
+        "ageMinutes": 57.9752,
+        "buys5m": 135,
+        "sells5m": 152,
+        "buys1h": 4565,
+        "sells1h": 2913,
+        "volume5m": 7356.76,
+        "volume1h": 231403.6,
+        "change5m": 3.47,
+        "change1h": 162,
+        "mintAuthority": null,
+        "freezeAuthority": null,
+        "lpLockedPct": 99.9902410629117,
+        "rugScore": 1,
+        "top10Pct": 18.15114827571132,
+        "creatorBalance": 0,
+        "supply": 961168457516559,
+        "socials": [
+          {
+            "type": "twitter",
+            "url": "https://x.com/toly/status/2128978309073768719"
+          }
+        ],
+        "websites": [],
+        "profileLinks": [
+          {
+            "type": "twitter",
+            "url": "https://x.com/toly/status/2128978309073768719"
+          }
+        ],
+        "risks": []
+      },
+      "scores": {
+        "safetyScore": 100,
+        "momentumScore": 96,
+        "degenScore": 99,
+        "grade": "A",
+        "eligible": false,
+        "buyRatio": 0.61,
+        "hasTwitter": true,
+        "hasCommunity": true,
+        "reasons": []
+      },
+      "simulated": null
+    },
+    {
+      "candidate": {
+        "mint": "HuY8cSA6utZPU3LobnnbHyJFqcRSQpB5nJVoYTyRpump",
+        "symbol": "QBTC",
+        "name": "Quantum Resistant Bitcoin",
+        "pairAddress": "2RSfpku7fRSoB964TsJWNXm3zc1NS89UmNXK6DQETahr",
+        "dex": "pumpswap",
+        "quote": "SOL",
+        "priceUsd": 0.0006036,
+        "liquidityUsd": 50085.38,
+        "fdv": 603565,
+        "marketCap": 603565,
+        "ageMinutes": 51.308483333333335,
+        "buys5m": 592,
+        "sells5m": 269,
+        "buys1h": 16814,
+        "sells1h": 8562,
+        "volume5m": 11077.84,
+        "volume1h": 736656.66,
+        "change5m": -5.76,
+        "change1h": 552,
+        "mintAuthority": null,
+        "freezeAuthority": null,
+        "lpLockedPct": null,
+        "rugScore": null,
+        "top10Pct": 0,
+        "creatorBalance": 0,
+        "supply": 0,
+        "socials": [
+          {
+            "type": "twitter",
+            "url": "https://x.com/QBTCMeme"
+          },
+          {
+            "type": "telegram",
+            "url": "https://t.me/qbtc_community"
+          }
+        ],
+        "websites": [
+          {
+            "type": "Website",
+            "url": "https://quantumbitcoin.online"
+          }
+        ],
+        "profileLinks": [
+          {
+            "type": "Website",
+            "url": "https://quantumbitcoin.online"
+          },
+          {
+            "type": "twitter",
+            "url": "https://x.com/QBTCMeme"
+          },
+          {
+            "type": "telegram",
+            "url": "https://t.me/qbtc_community"
+          }
+        ],
+        "risks": []
+      },
+      "scores": {
+        "safetyScore": 80,
+        "momentumScore": 90,
+        "degenScore": 84,
+        "grade": "B",
+        "eligible": false,
+        "buyRatio": 0.663,
+        "hasTwitter": true,
+        "hasCommunity": true,
+        "reasons": [
+          "LP lock unknown"
+        ]
+      },
+      "simulated": null
+    },
+    {
+      "candidate": {
+        "mint": "3yuAVEFvdRCgJ9UrxCp4RsdgbaHqBRDvLJiDtbvipump",
+        "symbol": "NONCE",
+        "name": "Nonce Gates",
+        "pairAddress": "D4RhL1mgg3c76zafForLdY8A9xqBAmD16HsxeLcQAgtY",
+        "dex": "pumpswap",
+        "quote": "SOL",
+        "priceUsd": 0.00005259,
+        "liquidityUsd": 14465.88,
+        "fdv": 52549,
+        "marketCap": 52549,
+        "ageMinutes": 76.07765,
+        "buys5m": 309,
+        "sells5m": 223,
+        "buys1h": 6110,
+        "sells1h": 3777,
+        "volume5m": 20440.25,
+        "volume1h": 281460.19,
+        "change5m": 0.15,
+        "change1h": 15,
+        "mintAuthority": null,
+        "freezeAuthority": null,
+        "lpLockedPct": null,
+        "rugScore": null,
+        "top10Pct": 0,
+        "creatorBalance": 0,
+        "supply": 0,
+        "socials": [
+          {
+            "type": "twitter",
+            "url": "https://x.com/elonmusk/status/2129049724573655484"
+          }
+        ],
+        "websites": [],
+        "profileLinks": [
+          {
+            "type": "twitter",
+            "url": "https://x.com/elonmusk/status/2129049724573655484"
+          }
+        ],
+        "risks": []
+      },
+      "scores": {
+        "safetyScore": 65,
+        "momentumScore": 86,
+        "degenScore": 72,
+        "grade": "C",
+        "eligible": false,
+        "buyRatio": 0.618,
+        "hasTwitter": true,
+        "hasCommunity": true,
+        "reasons": [
+          "LP lock unknown",
+          "liquidity below $15k"
+        ]
+      },
+      "simulated": null
+    },
+    {
+      "candidate": {
+        "mint": "Eb5rocqi7uKpfyNckxxLSmSrknRJsBbBeL65Dht2pump",
+        "symbol": "i=nu",
+        "name": "i=nu",
+        "pairAddress": "9eXJbQBJU3sDkyaTzTKwv3uFvTXvBPWyNWfveBtf19PL",
+        "dex": "pumpswap",
+        "quote": "SOL",
+        "priceUsd": 0.000004862,
+        "liquidityUsd": 3471.87,
+        "fdv": 4862,
+        "marketCap": 4862,
+        "ageMinutes": 64.89433333333334,
+        "buys5m": 28,
+        "sells5m": 28,
+        "buys1h": 2784,
+        "sells1h": 1359,
+        "volume5m": 648.96,
+        "volume1h": 70814.54,
+        "change5m": -18.59,
+        "change1h": -81.5,
+        "mintAuthority": null,
+        "freezeAuthority": null,
+        "lpLockedPct": null,
+        "rugScore": null,
+        "top10Pct": 0,
+        "creatorBalance": 0,
+        "supply": 0,
+        "socials": [
+          {
+            "type": "twitter",
+            "url": "https://x.com/DarwinXbt/status/2129050214224846926"
+          }
+        ],
+        "websites": [],
+        "profileLinks": [
+          {
+            "type": "twitter",
+            "url": "https://x.com/DarwinXbt/status/2129050214224846926"
+          }
+        ],
+        "risks": []
+      },
+      "scores": {
+        "safetyScore": 50,
+        "momentumScore": 65,
+        "degenScore": 55,
+        "grade": "D",
+        "eligible": false,
+        "buyRatio": 0.672,
+        "hasTwitter": true,
+        "hasCommunity": true,
+        "reasons": [
+          "LP lock unknown",
+          "liquidity below $5k"
+        ]
+      },
+      "simulated": null
+    },
+    {
+      "candidate": {
+        "mint": "AiVC6MucBxdAP9pYmQSFwD8iHH8eRCGBqKxvHzyfKj4v",
+        "symbol": "FUN",
+        "name": "FUNCOIN",
+        "pairAddress": "3rRD7ixe9dyDr3fGGryoiJK261sngXb18dAUGb7LiqpM",
+        "dex": "pumpswap",
+        "quote": "DOGE",
+        "priceUsd": 0.000002752,
+        "liquidityUsd": 2622.91,
+        "fdv": 2752,
+        "marketCap": 2752,
+        "ageMinutes": 58.72756666666667,
+        "buys5m": 1,
+        "sells5m": 0,
+        "buys1h": 1283,
+        "sells1h": 1107,
+        "volume5m": 0,
+        "volume1h": 56296.3,
+        "change5m": 0.29,
+        "change1h": -92.59,
+        "mintAuthority": null,
+        "freezeAuthority": null,
+        "lpLockedPct": null,
+        "rugScore": null,
+        "top10Pct": 0,
+        "creatorBalance": 0,
+        "supply": 0,
+        "socials": [
+          {
+            "type": "twitter",
+            "url": "https://x.com/EXRDEV/status/2129053228000055389"
+          }
+        ],
+        "websites": [],
+        "profileLinks": [
+          {
+            "type": "twitter",
+            "url": "https://x.com/EXRDEV/status/2129053228000055389"
+          }
+        ],
+        "risks": []
+      },
+      "scores": {
+        "safetyScore": 50,
+        "momentumScore": 53,
+        "degenScore": 51,
+        "grade": "D",
+        "eligible": false,
+        "buyRatio": 0.537,
+        "hasTwitter": true,
+        "hasCommunity": true,
+        "reasons": [
+          "LP lock unknown",
+          "liquidity below $5k"
+        ]
+      },
+      "simulated": null
+    },
+    {
+      "candidate": {
+        "mint": "DMJv8awhYFE8HtofGBCvDHycMBHsa9EboQod8uPgpump",
+        "symbol": "XBT",
+        "name": "XBT",
+        "pairAddress": "9DeLBW2ESEC8SHCijmUvfD3tZGQwnxzVNuDo1pRrRQhA",
+        "dex": "pumpswap",
+        "quote": "SOL",
+        "priceUsd": 0.000003272,
+        "liquidityUsd": 2654.4,
+        "fdv": 3273,
+        "marketCap": 3273,
+        "ageMinutes": 8.07245,
+        "buys5m": 212,
+        "sells5m": 238,
+        "buys1h": 1066,
+        "sells1h": 959,
+        "volume5m": 10908.02,
+        "volume1h": 43858.16,
+        "change5m": -66.22,
+        "change1h": -85.81,
+        "mintAuthority": null,
+        "freezeAuthority": null,
+        "lpLockedPct": 99.97546521867122,
+        "rugScore": 30,
+        "top10Pct": 90.77756683302051,
+        "creatorBalance": 0,
+        "supply": 885782170574375,
+        "socials": [
+          {
+            "type": "twitter",
+            "url": "https://x.com/kuantkid/status/2129067173146742867"
+          }
+        ],
+        "websites": [
+          {
+            "type": "Website",
+            "url": "https://xbtuniverse.com/"
+          }
+        ],
+        "profileLinks": [
+          {
+            "type": "Website",
+            "url": "https://xbtuniverse.com/"
+          },
+          {
+            "type": "twitter",
+            "url": "https://x.com/kuantkid/status/2129067173146742867"
+          }
+        ],
+        "risks": [
+          {
+            "name": "Low Liquidity",
+            "description": "Low amount of liquidity in the token pool",
+            "level": "danger",
+            "score": 2310
+          }
+        ]
+      },
+      "scores": {
+        "safetyScore": 15,
+        "momentumScore": 57,
+        "degenScore": 30,
+        "grade": "D",
+        "eligible": false,
+        "buyRatio": 0.526,
+        "hasTwitter": true,
+        "hasCommunity": true,
+        "reasons": [
+          "top10 holders 91%",
+          "liquidity below $5k",
+          "1 critical risk flag(s)"
+        ]
+      },
+      "simulated": null
+    },
+    {
+      "candidate": {
+        "mint": "CkzyBUQ59Zw6kZFZCcqdkvooTgqkw3V9sdZ3EGDQpump",
+        "symbol": "QCOIN",
+        "name": "Quantum Coin",
+        "pairAddress": "31tF6YNWohMzLia3sDGiqaAFc5562gQckavs8uCAtoiM",
+        "dex": "pumpswap",
+        "quote": "IBM",
+        "priceUsd": 0.000004213,
+        "liquidityUsd": 3834.6,
+        "fdv": 4209,
+        "marketCap": 4209,
+        "ageMinutes": 24.375233333333334,
+        "buys5m": 22,
+        "sells5m": 34,
+        "buys1h": 1579,
+        "sells1h": 1122,
+        "volume5m": 574.76,
+        "volume1h": 61003.2,
+        "change5m": -4.21,
+        "change1h": -90.97,
+        "mintAuthority": null,
+        "freezeAuthority": null,
+        "lpLockedPct": 100,
+        "rugScore": 30,
+        "top10Pct": 87.7747746855607,
+        "creatorBalance": 0,
+        "supply": 943338013260725,
+        "socials": [
+          {
+            "type": "twitter",
+            "url": "https://x.com/AxTrades32/status/2129058006109474816?a=0rjdTstzCWBdaz3O2MA&s=20"
+          }
+        ],
+        "websites": [],
+        "profileLinks": [
+          {
+            "type": "twitter",
+            "url": "https://x.com/AxTrades32/status/2129058006109474816?a=0rjdTstzCWBdaz3O2MA&s=20"
+          }
+        ],
+        "risks": [
+          {
+            "name": "Low Liquidity",
+            "description": "Low amount of liquidity in the token pool",
+            "level": "danger",
+            "score": 2187
+          }
+        ]
+      },
+      "scores": {
+        "safetyScore": 15,
+        "momentumScore": 47,
+        "degenScore": 26,
+        "grade": "D",
+        "eligible": false,
+        "buyRatio": 0.585,
+        "hasTwitter": true,
+        "hasCommunity": true,
+        "reasons": [
+          "top10 holders 88%",
+          "liquidity below $5k",
+          "1 critical risk flag(s)"
+        ]
+      },
+      "simulated": null
+    },
+    {
+      "candidate": {
+        "mint": "8Auskoch2HBKTqtqpSqLxRMPkHhUDtwgjqzGRsStpump",
+        "symbol": "SOLmas",
+        "name": "SOLmas",
+        "pairAddress": "DGCSdAWW6GbDwjbGvNngc9dpYMYTpGnGAYH1P3KH2pXR",
+        "dex": "pumpswap",
+        "quote": "SOL",
+        "priceUsd": 0.000005091,
+        "liquidityUsd": 3517.82,
+        "fdv": 5092,
+        "marketCap": 5092,
+        "ageMinutes": 14.039166666666667,
+        "buys5m": 20,
+        "sells5m": 35,
+        "buys1h": 332,
+        "sells1h": 688,
+        "volume5m": 729.56,
+        "volume1h": 14558.22,
+        "change5m": -13.11,
+        "change1h": -79.31,
+        "mintAuthority": null,
+        "freezeAuthority": null,
+        "lpLockedPct": 100,
+        "rugScore": 27,
+        "top10Pct": 78.7029958224132,
+        "creatorBalance": 0,
+        "supply": 791141163867306,
+        "socials": [
+          {
+            "type": "twitter",
+            "url": "https://x.com/i/communities/2024285726343647512"
+          }
+        ],
+        "websites": [],
+        "profileLinks": [
+          {
+            "type": "twitter",
+            "url": "https://x.com/i/communities/2024285726343647512"
+          }
+        ],
+        "risks": [
+          {
+            "name": "Low Liquidity",
+            "description": "Low amount of liquidity in the token pool",
+            "level": "danger",
+            "score": 1748
+          }
+        ]
+      },
+      "scores": {
+        "safetyScore": 15,
+        "momentumScore": 38,
+        "degenScore": 23,
+        "grade": "D",
+        "eligible": false,
+        "buyRatio": 0.325,
+        "hasTwitter": true,
+        "hasCommunity": true,
+        "reasons": [
+          "top10 holders 79%",
+          "liquidity below $5k",
+          "1 critical risk flag(s)"
+        ]
+      },
+      "simulated": null
+    },
+    {
+      "candidate": {
+        "mint": "7tniSTzDWn1dYsWJVvv1NDV5s18MQkW82QBPkYQSpump",
+        "symbol": "callout",
+        "name": "one callout and a dream",
+        "pairAddress": "6Rgs7CaYk82bJoUXjRsS89iaUsJCUNd79WmQEUseZ4Sd",
+        "dex": "meteora",
+        "quote": "SOL",
+        "priceUsd": 0.00001225,
+        "liquidityUsd": 1.07,
+        "fdv": 12113,
+        "marketCap": 12113,
+        "ageMinutes": 23.822566666666667,
+        "buys5m": 0,
+        "sells5m": 0,
+        "buys1h": 0,
+        "sells1h": 2,
+        "volume5m": 0,
+        "volume1h": 0.04,
+        "change5m": 0,
+        "change1h": -7.03,
+        "mintAuthority": null,
+        "freezeAuthority": null,
+        "lpLockedPct": 99.9809525807043,
+        "rugScore": 75,
+        "top10Pct": 96.91335062474573,
+        "creatorBalance": 0,
+        "supply": 976578902398165,
+        "socials": [
+          {
+            "type": "twitter",
+            "url": "https://x.com/i/communities/1961978572085535149"
+          }
+        ],
+        "websites": [],
+        "profileLinks": [
+          {
+            "type": "twitter",
+            "url": "https://x.com/i/communities/1961978572085535149"
+          }
+        ],
+        "risks": [
+          {
+            "name": "Creator history of rugged tokens",
+            "description": "Creator has a history of rugging tokens.",
+            "level": "danger",
+            "score": 69600
+          },
+          {
+            "name": "Low Liquidity",
+            "description": "Low amount of liquidity in the token pool",
+            "level": "danger",
+            "score": 2363
+          }
+        ]
+      },
+      "scores": {
+        "safetyScore": 0,
+        "momentumScore": 43,
+        "degenScore": 15,
+        "grade": "D",
+        "eligible": false,
+        "buyRatio": 0,
+        "hasTwitter": true,
+        "hasCommunity": true,
+        "reasons": [
+          "top10 holders 97%",
+          "liquidity below $5k",
+          "2 critical risk flag(s)"
+        ]
+      },
+      "simulated": null
+    }
+  ]
+}

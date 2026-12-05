@@ -1,0 +1,106 @@
+{
+  "mode": "paper-only",
+  "createdAt": "2026-12-05T04:27:14.933Z",
+  "positions": [
+    {
+      "mint": "HuY8cSA6utZPU3LobnnbHyJFqcRSQpB5nJVoYTyRpump",
+      "symbol": "QBTC",
+      "entryPriceUsd": 0.0005976,
+      "usd": 10,
+      "tokens": 16398.92904953146,
+      "feeUsd": 0.05,
+      "openedAt": "2026-12-05T04:28:10.239Z",
+      "takeProfitPct": 40,
+      "stopLossPct": 25,
+      "maxHoldMinutes": 30,
+      "status": "OPEN",
+      "autoEligible": true,
+      "score": {
+        "safetyScore": 96,
+        "momentumScore": 90,
+        "degenScore": 94,
+        "grade": "A",
+        "eligible": true,
+        "autoEligible": true,
+        "paperEligible": true,
+        "gateReasons": [],
+        "buyRatio": 0.663,
+        "hasTwitter": true,
+        "hasCommunity": true,
+        "reasons": []
+      },
+      "lastPriceUsd": 0.0005987,
+      "lastPnlPct": 0.18
+    },
+    {
+      "mint": "DiuqGHDN5A8ov2XMEHzCZv7UXUtUGL7PUN7YgbWFpump",
+      "symbol": "PQSB",
+      "entryPriceUsd": 0.00005524,
+      "usd": 10,
+      "tokens": 177407.6755973932,
+      "feeUsd": 0.05,
+      "openedAt": "2026-12-05T04:28:10.239Z",
+      "takeProfitPct": 40,
+      "stopLossPct": 25,
+      "maxHoldMinutes": 30,
+      "status": "OPEN",
+      "autoEligible": false,
+      "score": {
+        "safetyScore": 85,
+        "momentumScore": 90,
+        "degenScore": 87,
+        "grade": "A",
+        "eligible": false,
+        "autoEligible": false,
+        "paperEligible": true,
+        "gateReasons": [
+          "liquidity below $15k",
+          "5m sell pressure"
+        ],
+        "buyRatio": 0.609,
+        "hasTwitter": true,
+        "hasCommunity": true,
+        "reasons": [
+          "liquidity below $15k"
+        ]
+      },
+      "lastPriceUsd": 0.00006033,
+      "lastPnlPct": 9.21
+    },
+    {
+      "mint": "3yuAVEFvdRCgJ9UrxCp4RsdgbaHqBRDvLJiDtbvipump",
+      "symbol": "NONCE",
+      "entryPriceUsd": 0.00004109,
+      "usd": 10,
+      "tokens": 238500.85178875638,
+      "feeUsd": 0.05,
+      "openedAt": "2026-12-05T04:28:10.239Z",
+      "takeProfitPct": 40,
+      "stopLossPct": 25,
+      "maxHoldMinutes": 30,
+      "status": "OPEN",
+      "autoEligible": true,
+      "score": {
+        "safetyScore": 85,
+        "momentumScore": 80,
+        "degenScore": 83,
+        "grade": "A",
+        "eligible": true,
+        "autoEligible": true,
+        "paperEligible": true,
+        "gateReasons": [
+          "liquidity below $15k"
+        ],
+        "buyRatio": 0.617,
+        "hasTwitter": true,
+        "hasCommunity": true,
+        "reasons": [
+          "liquidity below $15k"
+        ]
+      },
+      "lastPriceUsd": 0.0000407,
+      "lastPnlPct": -0.95
+    }
+  ],
+  "updatedAt": "2026-12-05T04:28:37.254Z"
+}
