@@ -1,6 +1,7 @@
 ﻿import {openTradeShareDialog} from './lib/trade-share-dialog.js';
 
 const API = 'https://157-230-54-133.sslip.io/degen-api';
+const REWARDS_BASE = /(^|\.)jamddmaj\.com$/i.test(location.hostname) ? '' : 'https://www.jamddmaj.com';
 const $ = id => document.getElementById(id);
 const token = () => localStorage.getItem('rewardsToken') || '';
 const fmt = value => Number(value || 0).toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
@@ -52,7 +53,7 @@ async function startGoogleAuth() {
   if (token()) { setAuthState(true); return; }
   setAuthState(false);
   try {
-    const configResponse = await fetch('https://www.jamddmaj.com/api/rewards?path=/api/config', {cache: 'no-store'});
+    const configResponse = await fetch(REWARDS_BASE + '/api/rewards?path=/api/config', {cache: 'no-store'});
     const config = await configResponse.json();
     if (!config.googleEnabled || !config.googleClientId) throw new Error('Google sign-in is not configured.');
     const load = () => new Promise((resolve, reject) => {
@@ -68,7 +69,7 @@ async function startGoogleAuth() {
       client_id: config.googleClientId,
       callback: async response => {
         try {
-          const result = await fetch('https://www.jamddmaj.com/api/rewards?path=/api/auth/google', {
+          const result = await fetch(REWARDS_BASE + '/api/rewards?path=/api/auth/google', {
             method: 'POST', headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({credential: response.credential})
           });
