@@ -43,6 +43,7 @@ export function openMessage(position) {
     `Tokens: ${position.amountRaw} (${position.decimals} decimals)`,
     `Take profit: ${position.takeProfitPct}%`,
     `Stop loss: ${position.stopLossPct}%`,
+    `Chart: https://dexscreener.com/solana/${position.mint}`,
     `Tx: ${position.buySignature}`,
     'JamdDmaj · Not financial advice.'
   ].join('\n');
@@ -58,6 +59,7 @@ export function closeMessage(position) {
     `Exit: ${Number(position.lastPriceUsd || position.exitPriceUsd || 0).toPrecision(8)}`,
     `PnL: ${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)}% (≈ ${estimated >= 0 ? '+' : ''}$${estimated.toFixed(2)})`,
     `Reason: ${position.closeReason || 'CLOSED'}`,
+    `Chart: https://dexscreener.com/solana/${position.mint}`,
     `Tx: ${position.sellSignature || position.buySignature}`,
     'JamdDmaj · Not financial advice.'
   ].join('\n');

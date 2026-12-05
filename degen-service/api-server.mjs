@@ -4,6 +4,8 @@ import http from 'node:http';
 import {existsSync, readFileSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {scanDegen} from './lib/scanner.mjs';
+import {tokenPairs, bestPair, rugReport} from '../degen-lab/lib/sources.mjs';
+import {normalizeCandidate, scoreCandidate} from '../degen-lab/lib/score.mjs';
 
 const ROOT = import.meta.dirname;
 const CONFIG = join(ROOT, 'config.json');
@@ -71,6 +73,24 @@ const server = http.createServer(async (request, response) => {
         positions: st.positions || [],
         balances: await balances().catch(() => null)
       });
+    }
+    if (url.pathname === '/token' && request.method === 'GET') {
+      const mint = String(url.searchParams.get('mint') || '').trim();
+      if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(mint)) return send(request, response, 400, {ok: false, error: 'invalid_mint'});
+      const [pairs, rug] = await Promise.all([tokenPairs(mint), rugReport(mint)]);
+      const pair = bestPair(pairs);
+      if (!pair) return send(request, response, 404, {ok: false, error: 'pair_not_found'});
+      const candidate = normalizeCandidate({mint, profile: {}, pair, rug});
+      const scores = scoreCandidate(candidate);
+      return send(request, response, 200, {ok: true, token: {
+        symbol: candidate.symbol, name: candidate.name, mint: candidate.mint, pairAddress: candidate.pairAddress,
+        dex: candidate.dex, priceUsd: candidate.priceUsd, marketCap: candidate.marketCap, fdv: candidate.fdv,
+        liquidityUsd: candidate.liquidityUsd, volume1h: candidate.volume1h, change1h: candidate.change1h,
+        ageMinutes: candidate.ageMinutes, lpLockedPct: candidate.lpLockedPct, top10Pct: candidate.top10Pct,
+        socials: candidate.socials, websites: candidate.websites, profileLinks: candidate.profileLinks,
+        safety: scores.safetyScore, momentum: scores.momentumScore, score: scores.degenScore,
+        eligible: scores.autoEligible, reason: scores.autoEligible ? 'AUTO' : (scores.gateReasons?.[0] || 'filtered')
+      }});
     }
     if (url.pathname === '/candidates' && request.method === 'GET') {
       const rows = await scanDegen(10);

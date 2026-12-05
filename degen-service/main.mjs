@@ -51,7 +51,7 @@ async function planBuy(row, owner) {
   const lamports = Math.max(1_000_000, Math.floor(Number(config.amountUsd) / usdPrice * 1e9));
   const q = await quote({inputMint: 'So11111111111111111111111111111111111111112', outputMint: c.mint, amount: lamports, slippageBps: Number(config.slippageBps || 150)});
   const prepared = await prepareSwap({quoteResponse: q, userPublicKey: owner});
-  return {candidate: c, lamports, solUsdPrice: usdPrice, quote: q, prepared};
+  return {candidate: c, scores: row.scores, lamports, solUsdPrice: usdPrice, quote: q, prepared};
 }
 
 async function buy() {
@@ -80,13 +80,14 @@ async function buy() {
   const position = {
     id: randomUUID(), mint: plan.candidate.mint, symbol: plan.candidate.symbol,
     decimals: plan.candidate.decimals, amountRaw: plan.quote.outAmount,
-    entryPriceUsd: plan.candidate.priceUsd, usd: Number(config.amountUsd),
+    entryPriceUsd: plan.candidate.priceUsd, entryLiquidityUsd: plan.candidate.liquidityUsd, entryTop10Pct: plan.candidate.top10Pct, entrySafetyScore: plan.scores?.safetyScore ?? null, entryPairAddress: plan.candidate.pairAddress, entryVolume1h: plan.candidate.volume1h, usd: Number(config.amountUsd),
     takeProfitPct: Number(config.takeProfitPct), stopLossPct: Number(config.stopLossPct),
-    maxHoldMinutes: Number(config.maxHoldMinutes), openedAt: new Date().toISOString(),
+    openedAt: new Date().toISOString(),
     buySignature: sent.signature, status: 'OPEN'
   };
   state.positions.push(position); saveState();
-  void sendDegen(openMessage(position)).then(result => { if (!result.ok) console.log('notify failed', result.error); }).catch(() => {});
+  const openNotify = await sendDegen(openMessage(position)).catch(error => ({ok:false,error:String(error?.message||error)}));
+  console.log('notify open', openNotify.ok ? 'sent' : 'failed ' + openNotify.error);
   console.log('BOUGHT', sent.signature, sent.confirmed ? 'confirmed' : 'pending');
 }
 
@@ -95,12 +96,34 @@ async function monitor() {
   for (const position of openPositions()) {
     const pair = bestPair(await tokenPairs(position.mint));
     const price = Number(pair?.priceUsd);
-    if (!(price > 0)) continue;
+    if (!(price > 0)) {
+      position.missingScans = Number(position.missingScans || 0) + 1;
+      console.log(position.symbol, 'pair missing', position.missingScans);
+      continue;
+    }
+    position.missingScans = 0;
     const pnlPct = ((price - position.entryPriceUsd) / position.entryPriceUsd) * 100;
     position.lastPriceUsd = price; position.lastPnlPct = Number(pnlPct.toFixed(2));
+    position.peakPnlPct = Math.max(Number(position.peakPnlPct ?? pnlPct), Number(pnlPct.toFixed(2)));
+    position.lastLiquidityUsd = Number(pair?.liquidity?.usd || 0);
+    position.lastVolume1h = Number(pair?.volume?.h1 || 0);
+    position.lastBuys5m = Number(pair?.txns?.m5?.buys || 0);
+    position.lastSells5m = Number(pair?.txns?.m5?.sells || 0);
+    position.lastUpdatedAt = new Date().toISOString();
+    position.monitorCount = Number(position.monitorCount || 0) + 1;
     const age = (Date.now() - Date.parse(position.openedAt)) / 60000;
-    const reason = pnlPct >= position.takeProfitPct ? 'TAKE_PROFIT' : pnlPct <= -position.stopLossPct ? 'STOP_LOSS' : age >= position.maxHoldMinutes ? 'TIME_EXIT' : null;
-    console.log(position.symbol, 'pnl%', position.lastPnlPct, 'age', Math.round(age), reason || 'hold');
+    const liquidityDrop = position.entryLiquidityUsd > 0 ? (1 - Number(position.lastLiquidityUsd) / position.entryLiquidityUsd) * 100 : 0;
+    const weakNow = position.lastBuys5m < position.lastSells5m * 0.7;
+    position.weakScans = weakNow ? Number(position.weakScans || 0) + 1 : 0;
+    const trailingArmed = Number(position.peakPnlPct) >= 20;
+    const trailingStop = trailingArmed && pnlPct <= Math.max(5, Number(position.peakPnlPct) - 8);
+    let reason = null;
+    if (liquidityDrop >= 65) reason = 'LIQUIDITY_EXIT';
+    else if (pnlPct <= -position.stopLossPct) reason = 'STOP_LOSS';
+    else if (pnlPct >= position.takeProfitPct) reason = 'TAKE_PROFIT';
+    else if (trailingStop) reason = 'TRAILING_STOP';
+    else if (position.weakScans >= 3 && pnlPct < -5) reason = 'MOMENTUM_EXIT';
+    console.log(position.symbol, 'pnl%', position.lastPnlPct, 'peak%', position.peakPnlPct, 'liqDrop%', liquidityDrop.toFixed(1), 'age', Math.round(age), reason || 'hold');
     if (!reason) continue;
     const q = await quote({
       inputMint: position.mint, outputMint: 'So11111111111111111111111111111111111111112',
@@ -115,7 +138,8 @@ async function monitor() {
     const sent = await signAndSend({swapTransaction: prepared.swapTransaction, keypair: owner.keypair, rpcUrl});
     position.status = 'CLOSED'; position.closeReason = reason; position.pnlPct = position.lastPnlPct;
     position.closedAt = new Date().toISOString(); position.sellSignature = sent.signature;
-    void sendDegen(closeMessage(position)).then(result => { if (!result.ok) console.log('notify failed', result.error); }).catch(() => {});
+    const closeNotify = await sendDegen(closeMessage(position)).catch(error => ({ok:false,error:String(error?.message||error)}));
+    console.log('notify close', closeNotify.ok ? 'sent' : 'failed ' + closeNotify.error);
     console.log('SOLD', position.symbol, sent.signature);
   }
   saveState();

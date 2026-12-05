@@ -5,7 +5,6 @@
   "amountUsd": 1,
   "takeProfitPct": 40,
   "stopLossPct": 25,
-  "maxHoldMinutes": 30,
   "maxOpen": 1,
   "maxDailyUsd": 2,
   "slippageBps": 150

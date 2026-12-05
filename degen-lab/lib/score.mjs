@@ -91,21 +91,36 @@ export function scoreCandidate(candidate) {
   if (!hasTwitter) momentum -= 2;
   momentum = Math.max(0, Math.min(100, Math.round(momentum)));
 
-  const hardGate = safety >= 70
-    && candidate.liquidityUsd >= 8000
-    && candidate.lpLockedPct != null && candidate.lpLockedPct >= 85
+  const degenScore = Math.round(safety * 0.65 + momentum * 0.35);
+  const ageReady = candidate.ageMinutes != null && candidate.ageMinutes >= 5;
+  const hardGate = safety >= 85
+    && degenScore >= 80
+    && momentum >= 60
+    && candidate.liquidityUsd >= 12000
+    && candidate.lpLockedPct != null && candidate.lpLockedPct >= 95
     && !candidate.mintAuthority && !candidate.freezeAuthority
-    && candidate.top10Pct <= 40
+    && candidate.top10Pct <= 35
+    && ageReady
+    && hasTwitter
     && hasCommunity
     && !critical.length;
   const sellPressure = candidate.buys5m < candidate.sells5m * 1.05;
-  const autoEligible = hardGate && !sellPressure;
+  const weakHourly = buyRatio < 0.52;
+  const autoEligible = hardGate && !sellPressure && !weakHourly;
   const paperEligible = hardGate;
   const gateReasons = [...reasons];
+  if (safety < 85) gateReasons.push('safety below 85');
+  if (degenScore < 80) gateReasons.push('degen score below 80');
+  if (momentum < 60) gateReasons.push('momentum below 60');
   if (candidate.lpLockedPct == null) gateReasons.push('LP lock unknown');
-  if (candidate.top10Pct > 40) gateReasons.push('top10 above 40%');
+  else if (candidate.lpLockedPct < 95) gateReasons.push('LP lock below 95%');
+  if (candidate.top10Pct > 35) gateReasons.push('top10 above 35%');
+  if (candidate.liquidityUsd < 12000) gateReasons.push('liquidity below 12k');
+  if (!ageReady) gateReasons.push('age below 5 minutes');
+  if (!hasTwitter) gateReasons.push('no X/Twitter link');
   if (!hasCommunity) gateReasons.push('no social/community link');
   if (sellPressure) gateReasons.push('5m sell pressure');
+  if (weakHourly) gateReasons.push('1h buy ratio below 52%');
 
   const grade = safety >= 85 && momentum >= 65 ? 'A'
     : safety >= 75 && momentum >= 55 ? 'B'
@@ -113,7 +128,7 @@ export function scoreCandidate(candidate) {
   return {
     safetyScore: safety,
     momentumScore: momentum,
-    degenScore: Math.round(safety * 0.65 + momentum * 0.35),
+    degenScore,
     grade,
     eligible: autoEligible,
     autoEligible,
