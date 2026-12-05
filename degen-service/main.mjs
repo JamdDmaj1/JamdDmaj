@@ -91,6 +91,32 @@ async function buy() {
   console.log('BOUGHT', sent.signature, sent.confirmed ? 'confirmed' : 'pending');
 }
 
+async function emergencySell(id) {
+  const position = state.positions.find(item => item.id === id && item.status === 'OPEN');
+  if (!position) throw new Error('OPEN_POSITION_NOT_FOUND');
+  const owner = wallet();
+  const pair = bestPair(await tokenPairs(position.mint));
+  const price = Number(pair?.priceUsd || position.lastPriceUsd || 0);
+  const pnlPct = position.entryPriceUsd > 0 && price > 0 ? ((price - position.entryPriceUsd) / position.entryPriceUsd) * 100 : Number(position.lastPnlPct || 0);
+  const q = await quote({
+    inputMint: position.mint, outputMint: 'So11111111111111111111111111111111111111112',
+    amount: String(position.amountRaw), slippageBps: Math.max(300, Number(config.slippageBps || 150))
+  });
+  const prepared = await prepareSwap({quoteResponse: q, userPublicKey: owner.address});
+  const sent = await signAndSend({swapTransaction: prepared.swapTransaction, keypair: owner.keypair, rpcUrl});
+  position.lastPriceUsd = price > 0 ? price : position.lastPriceUsd;
+  position.lastPnlPct = Number(pnlPct.toFixed(2));
+  position.status = 'CLOSED';
+  position.closeReason = 'EMERGENCY_SELL';
+  position.pnlPct = position.lastPnlPct;
+  position.closedAt = new Date().toISOString();
+  position.sellSignature = sent.signature;
+  saveState();
+  const closeNotify = await sendDegen(closeMessage(position)).catch(error => ({ok:false,error:String(error?.message||error)}));
+  console.log('EMERGENCY_SOLD', position.symbol, sent.signature, 'notify', closeNotify.ok ? 'sent' : 'failed');
+  return {position, signature: sent.signature, confirmed: sent.confirmed};
+}
+
 async function monitor() {
   const owner = wallet();
   for (const position of openPositions()) {
@@ -174,6 +200,12 @@ async function main() {
     return;
   }
   if (command === 'buy') { await buy(); return; }
+  if (command === 'emergency-sell') {
+    if (!process.argv.includes('--confirm')) throw new Error('CONFIRM_REQUIRED');
+    const result = await emergencySell(String(process.argv[3] || '').trim());
+    console.log(JSON.stringify({ok: true, id: result.position.id, symbol: result.position.symbol, signature: result.signature, confirmed: result.confirmed}));
+    return;
+  }
   if (command === 'monitor') { await monitor(); return; }
   if (command === 'run') {
     await buy();

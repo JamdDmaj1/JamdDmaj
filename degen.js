@@ -111,6 +111,28 @@ async function startGoogleAuth() {
   }
 }
 
+async function sellEmergency(id, button) {
+  if (!token()) { $('degenSaveNote').textContent = 'Sign in with Google to sell this position.'; return; }
+  if (!window.confirm('Emergency sell this entire position at market price? This cannot be undone.')) return;
+  const original = button.textContent;
+  button.disabled = true;
+  button.textContent = 'Selling…';
+  try {
+    const response = await fetch(API + '/positions/' + encodeURIComponent(id) + '/sell', {
+      method: 'POST', headers: authHeaders(true), body: '{}', signal: AbortSignal.timeout(120000)
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || data.ok !== true) throw new Error(data.error || 'Emergency sell failed.');
+    button.textContent = 'Sold';
+    $('degenSaveNote').textContent = 'Emergency sell sent: ' + (data.signature || 'confirmed');
+    await loadStatus();
+  } catch (error) {
+    button.disabled = false;
+    button.textContent = original;
+    $('degenSaveNote').textContent = String(error.message || error);
+  }
+}
+
 function syncUnlimited() {
   const unlimited = $('degenUnlimited')?.checked === true;
   const daily = $('degenDaily');
@@ -145,11 +167,18 @@ function renderStatus(data) {
   host.innerHTML = positions.slice().reverse().map((position, index) => {
     const pnl = position.pnlPct ?? position.lastPnlPct;
     const cls = Number(pnl) >= 0 ? 'positive' : 'negative';
-    return `<button class="degen-row degen-click" type="button" data-position="${index}"><div><strong>${escapeHtml(position.symbol || '—')}</strong><small>${escapeHtml(position.status || '')} · entry $${Number(position.entryPriceUsd || 0).toPrecision(5)} · ${escapeHtml(position.closeReason || 'monitoring')}</small></div><div class="degen-pnl ${cls}">${Number.isFinite(Number(pnl)) ? (Number(pnl) >= 0 ? '+' : '') + Number(pnl).toFixed(2) + '%' : '—'}</div></button>`;
+    const open = position.status === 'OPEN';
+    return `<div class="degen-row degen-click" data-position="${index}" role="button" tabindex="0"><div><strong>${escapeHtml(position.symbol || '—')}</strong><small>${escapeHtml(position.status || '')} · entry $${Number(position.entryPriceUsd || 0).toPrecision(5)} · ${escapeHtml(position.closeReason || 'monitoring')}</small></div><div class="degen-position-actions"><div class="degen-pnl ${cls}">${Number.isFinite(Number(pnl)) ? (Number(pnl) >= 0 ? '+' : '') + Number(pnl).toFixed(2) + '%' : '—'}</div>${open ? `<button class="degen-emergency" type="button" data-sell-id="${escapeHtml(position.id)}">Emergency sell</button>` : ''}</div></div>`;
   }).join('');
-  host.querySelectorAll('[data-position]').forEach(button => button.addEventListener('click', () => {
-    const position = positions.slice().reverse()[Number(button.dataset.position)];
-    showToken({...position, position: true});
+  host.querySelectorAll('[data-position]').forEach(row => {
+    row.addEventListener('click', () => {
+      const position = positions.slice().reverse()[Number(row.dataset.position)];
+      showToken({...position, position: true});
+    });
+  });
+  host.querySelectorAll('[data-sell-id]').forEach(button => button.addEventListener('click', async event => {
+    event.stopPropagation();
+    await sellEmergency(button.dataset.sellId, button);
   }));
 }
 

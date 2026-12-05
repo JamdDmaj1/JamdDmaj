@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Local API for the app Degen screen. Runs on 127.0.0.1:8792 behind Caddy.
 import http from 'node:http';
+import {spawnSync} from 'node:child_process';
 import {existsSync, readFileSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {scanDegen} from './lib/scanner.mjs';
@@ -113,6 +114,22 @@ const server = http.createServer(async (request, response) => {
         liquidityUsd: row.candidate.liquidityUsd, lpLockedPct: row.candidate.lpLockedPct,
         top10Pct: row.candidate.top10Pct, reason: row.scores.autoEligible ? 'AUTO' : (row.scores.gateReasons?.[0] || 'filtered')
       }))});
+    }
+    const sellMatch = url.pathname.match(/^\/positions\/([a-f0-9-]{36})\/sell$/);
+    if (sellMatch && request.method === 'POST') {
+      const user = await auth(request);
+      if (!user) return send(request, response, 401, {ok: false, error: 'login_required'});
+      if (String(user.email || '').toLowerCase() !== String(config().email || '').toLowerCase()) return send(request, response, 403, {ok: false, error: 'owner_only'});
+      const result = spawnSync(process.execPath, [join(ROOT, 'main.mjs'), 'emergency-sell', sellMatch[1], '--confirm'], {cwd: ROOT, encoding: 'utf8', timeout: 120000});
+      const output = String(result.stdout || '').trim();
+      const line = output.split(/\r?\n/).reverse().find(value => value.startsWith('{'));
+      if (result.status !== 0) {
+        const stderr = String(result.stderr || '');
+        const errorLine = /DEGEN_ERROR\s+([^\r\n]+)/.exec(stderr)?.[1] || line || stderr.trim().split(/\r?\n/).find(value => value && !value.includes('ExperimentalWarning') && !value.includes('trace-warnings')) || 'emergency_sell_failed';
+        const message = String(errorLine).slice(0, 240);
+        return send(request, response, /NOT_FOUND/.test(message) ? 404 : 500, {ok: false, error: message});
+      }
+      return send(request, response, 200, line ? JSON.parse(line) : {ok: true});
     }
     if (url.pathname === '/config' && request.method === 'POST') {
       const user = await auth(request);
