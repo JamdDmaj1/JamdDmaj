@@ -7,6 +7,7 @@ const fmt = value => Number(value || 0).toFixed(4).replace(/0+$/, '').replace(/\
 const money = value => Number(value || 0).toLocaleString('en-US', {maximumFractionDigits: 2});
 let candidates = [];
 let closeShare = null;
+let authStarted = false;
 const sharedMint = new URLSearchParams(location.search).get('token') || '';
 let sharedOpened = false;
 
@@ -34,6 +35,57 @@ async function get(path, options = {}) {
 }
 function external(url) {
   return /^https?:\/\//i.test(String(url || '')) ? String(url) : '';
+}
+
+function setAuthState(loggedIn, message = '') {
+  const box = $('degenAuth'), save = $('degenSave'), note = $('degenSaveNote');
+  if (box) box.hidden = loggedIn;
+  if (save) save.disabled = !loggedIn;
+  if (note && message) note.textContent = message;
+}
+
+async function startGoogleAuth() {
+  if (authStarted) return;
+  authStarted = true;
+  const box = $('degenAuth');
+  const host = $('degenGoogleButton');
+  if (token()) { setAuthState(true); return; }
+  setAuthState(false);
+  try {
+    const configResponse = await fetch('https://www.jamddmaj.com/api/rewards?path=/api/config', {cache: 'no-store'});
+    const config = await configResponse.json();
+    if (!config.googleEnabled || !config.googleClientId) throw new Error('Google sign-in is not configured.');
+    const load = () => new Promise((resolve, reject) => {
+      if (window.google?.accounts?.id) return resolve();
+      const existing = document.querySelector('script[data-degen-google]');
+      if (existing) { existing.addEventListener('load', resolve, {once: true}); existing.addEventListener('error', reject, {once: true}); return; }
+      const script = document.createElement('script');
+      script.src = 'https://accounts.google.com/gsi/client'; script.async = true; script.defer = true; script.dataset.degenGoogle = '1';
+      script.onload = resolve; script.onerror = reject; document.head.append(script);
+    });
+    await load();
+    window.google.accounts.id.initialize({
+      client_id: config.googleClientId,
+      callback: async response => {
+        try {
+          const result = await fetch('https://www.jamddmaj.com/api/rewards?path=/api/auth/google', {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({credential: response.credential})
+          });
+          const data = await result.json().catch(() => ({}));
+          if (!result.ok || !data.token) throw new Error(data.error || 'Google sign-in failed.');
+          localStorage.setItem('rewardsToken', data.token);
+          setAuthState(true, 'Signed in. You can save settings now.');
+        } catch (error) { $('degenSaveNote').textContent = String(error.message || error); }
+      }
+    });
+    host.innerHTML = '';
+    window.google.accounts.id.renderButton(host, {theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', width: 260});
+  } catch (error) {
+    if (host) host.innerHTML = '<a class="degen-auth-link" href="https://www.jamddmaj.com/rewards.html" target="_blank" rel="noopener">Sign in with Google via Rewards</a>';
+    if (box) box.hidden = false;
+    if ($('degenSaveNote')) $('degenSaveNote').textContent = String(error.message || error);
+  }
 }
 
 function renderStatus(data) {
@@ -175,7 +227,7 @@ async function loadCandidates() {
 $('degenForm').addEventListener('submit', async event => {
   event.preventDefault();
   const note = $('degenSaveNote');
-  if (!token()) { note.textContent = 'Sign in with Google from Account/Rewards first.'; return; }
+  if (!token()) { note.textContent = 'Sign in with Google above to save settings.'; void startGoogleAuth(); return; }
   const enabled = $('degenEnabled').checked;
   if (enabled && !window.confirm('Enable real automatic buys with the custodial wallet? New tokens can lose 100%.')) return;
   const button = $('degenSave');
@@ -192,12 +244,17 @@ $('degenForm').addEventListener('submit', async event => {
     note.textContent = enabled ? 'Automatic execution enabled.' : 'Automatic execution paused.';
     $('degenForm').dataset.loaded = '';
     await loadStatus();
-  } catch (error) { note.textContent = String(error.message || error); }
-  finally { button.disabled = false; }
+  } catch (error) {
+    note.textContent = String(error.message || error);
+    if (/login_required|401|unauthor/i.test(String(error.message || ''))) { try { localStorage.removeItem('rewardsToken'); } catch {} setAuthState(false); authStarted = false; void startGoogleAuth(); }
+  }
+  finally { button.disabled = !token(); }
 });
 
 $('degenRefresh').addEventListener('click', () => { void loadCandidates(); });
+void startGoogleAuth();
 void loadStatus();
 void loadCandidates();
+window.addEventListener('focus', () => { if (token() && $('degenAuth')?.hidden === false) { setAuthState(true); } });
 setInterval(() => { void loadStatus(); }, 20000);
 setInterval(() => { void loadCandidates(); }, 60000);
