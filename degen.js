@@ -1,9 +1,12 @@
-﻿const API = 'https://157-230-54-133.sslip.io/degen-api';
+﻿import {openTradeShareDialog} from './lib/trade-share-dialog.js';
+
+const API = 'https://157-230-54-133.sslip.io/degen-api';
 const $ = id => document.getElementById(id);
 const token = () => localStorage.getItem('rewardsToken') || '';
 const fmt = value => Number(value || 0).toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
 const money = value => Number(value || 0).toLocaleString('en-US', {maximumFractionDigits: 2});
 let candidates = [];
+let closeShare = null;
 const sharedMint = new URLSearchParams(location.search).get('token') || '';
 let sharedOpened = false;
 
@@ -74,17 +77,50 @@ function linksFor(item) {
 }
 
 async function shareToken(item) {
-  const url = 'https://www.jamddmaj.com/degen.html?token=' + encodeURIComponent(item.mint || '');
-  const title = (item.symbol || 'Token') + ' - JamdDmaj Degen';
-  const text = item.position
-    ? title + ' - PnL ' + Number(item.pnlPct ?? item.lastPnlPct ?? 0).toFixed(2) + '%'
-    : title + (item.marketCap ? ' - MC $' + money(item.marketCap) : '');
-  try {
-    if (navigator.share) { await navigator.share({title, text, url}); return; }
-    await navigator.clipboard.writeText(text + ' ' + url);
-    const button = $('degenShare');
-    if (button) button.textContent = 'Copied';
-  } catch {}
+  if (!item.position) {
+    const url = 'https://www.jamddmaj.com/degen.html?token=' + encodeURIComponent(item.mint || '');
+    const title = (item.symbol || 'Token') + ' - JamdDmaj Degen';
+    const text = title + (item.marketCap ? ' - MC $' + money(item.marketCap) : '');
+    try {
+      if (navigator.share) { await navigator.share({title, text, url}); return; }
+      await navigator.clipboard.writeText(text + ' ' + url);
+      const button = $('degenShare');
+      if (button) button.textContent = 'Copied';
+    } catch {}
+    return;
+  }
+  const pnlPct = Number(item.pnlPct ?? item.lastPnlPct ?? 0);
+  const usd = Number(item.usd || 0);
+  const asset = String(item.symbol || 'TOKEN').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12) || 'TOKEN';
+  const language = String(navigator.language || '').toLowerCase().startsWith('es') ? 'es' : 'en';
+  closeShare?.();
+  closeShare = openTradeShareDialog({
+    doc: document,
+    language,
+    item: {
+      kind: 'SNIPER_TRADE',
+      asset,
+      side: 'LONG',
+      closedAt: Date.parse(item.closedAt || item.openedAt || Date.now()),
+      entryPrice: Number(item.entryPriceUsd || 0),
+      exitPrice: Number(item.lastPriceUsd || item.exitPriceUsd || item.entryPriceUsd || 0),
+      performance: {
+        resultUsdcUnits: String(Math.round(usd * pnlPct / 100 * 1e6)),
+        returnBps: Math.round(pnlPct * 100),
+        basisUsdcUnits: String(Math.round(usd * 1e6))
+      },
+      details: [
+        'DEGEN AUTO - ' + String(item.status || 'TRADE'),
+        item.closeReason ? 'Reason: ' + item.closeReason : 'Monitoring',
+        'Amount: $' + usd.toFixed(2),
+        'Address: ' + String(item.mint || '')
+      ]
+    },
+    sourceButton: $('degenShare'),
+    isCurrent: () => true,
+    initialOptions: {amount: true, percentage: true, margin: true, date: true, theme: 'dark', shape: 'wide'},
+    onClose: () => { closeShare = null; }
+  });
 }
 
 function showToken(item) {
