@@ -4,6 +4,7 @@ import http from 'node:http';
 import {existsSync, readFileSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {scanDegen} from './lib/scanner.mjs';
+import {solUsdPrice} from './lib/jupiter.mjs';
 import {tokenPairs, bestPair, rugReport} from '../degen-lab/lib/sources.mjs';
 import {normalizeCandidate, scoreCandidate} from '../degen-lab/lib/score.mjs';
 
@@ -45,6 +46,7 @@ async function auth(request) {
   return data?.user || data?.me || null;
 }
 function mask(email) { const [name, domain] = String(email || '').split('@'); return name ? name.slice(0, 2) + '***@' + domain : ''; }
+let priceCache = {at: 0, value: 0};
 async function balances() {
   const address = 'Du6VvqfZTdgRxRUACq4npBmhpfeQLYPrBkVGURiGFEQq';
   const rpc = 'https://api.mainnet-beta.solana.com';
@@ -54,10 +56,18 @@ async function balances() {
   };
   const sol = await call({jsonrpc: '2.0', id: 1, method: 'getBalance', params: [address]});
   const usdc = await call({jsonrpc: '2.0', id: 2, method: 'getTokenAccountsByOwner', params: [address, {mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'}, {encoding: 'jsonParsed'}]});
+  const solBalance = Number(sol?.result?.value || 0) / 1e9;
+  const usdcBalance = (usdc?.result?.value || []).reduce((n, item) => n + Number(item?.account?.data?.parsed?.info?.tokenAmount?.uiAmount || 0), 0);
+  if (Date.now() - priceCache.at > 60000) {
+    try { priceCache = {at: Date.now(), value: await solUsdPrice()}; } catch {}
+  }
+  const solPriceUsd = Number(priceCache.value || 0);
   return {
     address,
-    sol: Number(sol?.result?.value || 0) / 1e9,
-    usdc: (usdc?.result?.value || []).reduce((n, item) => n + Number(item?.account?.data?.parsed?.info?.tokenAmount?.uiAmount || 0), 0)
+    sol: solBalance,
+    usdc: usdcBalance,
+    solPriceUsd,
+    totalUsdc: usdcBalance + solBalance * solPriceUsd
   };
 }
 

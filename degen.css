@@ -56,3 +56,7 @@ body{min-height:100dvh;padding:calc(12px + env(safe-area-inset-top)) 12px calc(2
 .degen-links a{font-size:11px;color:#8fe8dc;text-decoration:none;border:1px solid #305566;border-radius:999px;padding:6px 10px;background:#0a1d27}
 .degen-tx{font:10px/1.45 ui-monospace,monospace;color:#7791a6;overflow-wrap:anywhere;margin:8px 0 0}
 @media(max-width:560px){.degen-detail-grid{grid-template-columns:1fr 1fr}.degen-modal-card{padding:17px}.degen-modal-card h2{font-size:21px}}
+.degen-total{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;padding:12px 13px;border:1px solid #2b4e60;border-radius:11px;background:linear-gradient(120deg,#102b2b,#0a1a24)}
+.degen-total small{color:var(--muted);font-size:10px;letter-spacing:.1em;text-transform:uppercase;flex-basis:100%}
+.degen-total strong{font-size:27px;letter-spacing:-.04em;color:#dffcf5}
+.degen-total span{font-size:11px;color:var(--teal);font-weight:800}

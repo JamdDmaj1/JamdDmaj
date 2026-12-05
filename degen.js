@@ -44,6 +44,7 @@ function renderStatus(data) {
   $('degenAddress').textContent = data.balances?.address || '—';
   $('degenSol').textContent = data.balances ? fmt(data.balances.sol) : '—';
   $('degenUsdc').textContent = data.balances ? money(data.balances.usdc) : '—';
+  $('degenTotal').textContent = data.balances?.totalUsdc != null ? '$' + money(data.balances.totalUsdc) : '—';
   if (!$('degenForm').dataset.loaded) {
     $('degenAmount').value = cfg.amountUsd ?? 1;
     $('degenTp').value = cfg.takeProfitPct ?? 40;
