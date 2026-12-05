@@ -45,12 +45,34 @@ function setAuthState(loggedIn, message = '') {
   if (note && message) note.textContent = message;
 }
 
+async function restoreNativeSession() {
+  try {
+    if (!window.Capacitor?.isNativePlatform?.()) return false;
+    const plugin = window.Capacitor.Plugins?.AccountSession;
+    if (!plugin?.restore) return false;
+    const result = await plugin.restore();
+    const value = String(result?.token || '');
+    if (/^[a-f0-9]{64}$/.test(value)) {
+      localStorage.setItem('rewardsToken', value);
+      setAuthState(true);
+      return true;
+    }
+  } catch {}
+  return false;
+}
+
 async function startGoogleAuth() {
   if (authStarted) return;
   authStarted = true;
   const box = $('degenAuth');
   const host = $('degenGoogleButton');
   if (token()) { setAuthState(true); return; }
+  if (await restoreNativeSession()) return;
+  if (window.Capacitor?.isNativePlatform?.()) {
+    setAuthState(false);
+    host.innerHTML = '<p class="degen-auth-copy">Sign in from Account in the app, then return here. The app reuses that secure session.</p>';
+    return;
+  }
   setAuthState(false);
   try {
     const configResponse = await fetch(REWARDS_BASE + '/api/rewards?path=/api/config', {cache: 'no-store'});
