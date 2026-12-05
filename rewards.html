@@ -41,7 +41,7 @@
         </form>
         <p class="fine" id="authFine" data-i18n="authFine">Google is required in production.</p>
       </div>
-      <p class="legal-note" data-i18n="legalNote">Prototype: balances are a test ledger. No real USDC is transferred until treasury, KYC/AML and legal review are enabled.</p>
+      <p class="legal-note" data-i18n="legalNote">Rewards are funded from the JamdDmaj treasury wallet. Withdrawals require owner review before any USDC is sent.</p>
     </section>
 
     <section id="app" class="app" hidden>
@@ -77,7 +77,7 @@
       </section>
 
       <section id="walletView" class="view" hidden>
-        <div class="view-head"><div><h2 data-i18n="walletTitle">My balance</h2><p data-i18n="walletText">Test USDC ledger. Withdrawals are requests and are not sent on-chain in this prototype.</p></div></div>
+        <div class="view-head"><div><h2 data-i18n="walletTitle">My balance</h2><p data-i18n="walletText">Rewards balance reserved in the JamdDmaj treasury. Withdrawals require owner review before payout.</p></div></div>
         <div class="wallet-grid">
           <article class="panel balance-panel"><span data-i18n="availableBalance">Available balance</span><strong id="walletBalance">0.00 USDC</strong><small id="payoutState" data-i18n="payoutsDisabled">Payouts disabled in test mode</small></article>
           <article class="panel">
@@ -162,10 +162,10 @@
           <div id="ownerHistory" class="list"></div>
         </article>
         <article class="panel vault-panel">
-          <div class="vault-head"><div><h3 data-i18n="ownerVault">Owner vault</h3><p data-i18n="ownerVaultText">Fund the rewards you publish. This prototype records test deposits; no real USDC is deposited.</p></div><strong id="vaultAvailable">0.00 USDC</strong></div>
+          <div class="vault-head"><div><h3 data-i18n="ownerVault">Owner vault</h3><p data-i18n="ownerVaultText">Fund the rewards you publish. USDC stays in the JamdDmaj treasury wallet and is reserved for published tasks.</p></div><strong id="vaultAvailable">0.00 USDC</strong></div>
           <form id="vaultForm" class="inline-form">
             <label><span data-i18n="depositAmount">Deposit amount (USDC)</span><input id="vaultAmount" type="number" min="1" max="10000" step="0.01" value="100" required></label>
-            <button class="button primary" type="submit" data-i18n="depositTest">Deposit test funds</button>
+            <button class="button primary" type="submit" data-i18n="depositTest">Fund Rewards</button>
           </form>
           <p class="fine" id="vaultMeta"></p>
           <div id="vaultHistory" class="list"></div>

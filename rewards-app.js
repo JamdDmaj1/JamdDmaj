@@ -696,7 +696,7 @@ function renderAdmin() {
   if (admin.vault && $('vaultAvailable')) {
     state.vault = admin.vault;
     $('vaultAvailable').textContent = money(admin.vault.available);
-    $('vaultMeta').textContent = t('vaultMeta', {total: Number(admin.vault.total).toFixed(2), deposited: Number(admin.vault.deposited).toFixed(2), reserved: Number(admin.vault.reserved).toFixed(2)});
+    $('vaultMeta').textContent = t('vaultMeta', {total: Number(admin.vault.total).toFixed(2), deposited: Number(admin.vault.deposited).toFixed(2), reserved: Number(admin.vault.reserved).toFixed(2)}) + (admin.vault.treasuryAddress ? ' · ' + admin.vault.treasuryAddress.slice(0,4) + '…' + admin.vault.treasuryAddress.slice(-4) : '');
     $('vaultHistory').innerHTML = admin.vault.deposits?.length ? admin.vault.deposits.map(item => `<div class="row"><div><strong>${money(item.amount)}</strong><small>${esc(item.note || t('depositTest'))} · ${new Date(item.created_at).toLocaleString()}</small></div><span>${t('confirmed')}</span></div>`).join('') : `<p class="empty">${t('noDeposits')}</p>`;
   }
   $('pendingSubmissions').innerHTML = admin.pendingSubmissions.length ? admin.pendingSubmissions.map(item => `<div class="row"><div><strong>${esc(item.email)} · ${esc(item.title)}</strong><small>${esc(localizeNote(item.note))} · ${new Date(item.submitted_at).toLocaleString()}</small>${item.screenshot_path ? `<a href="${API_BASE}?path=${encodeURIComponent(`/api/admin/uploads/${item.screenshot_path}`)}" target="_blank" rel="noopener">${t('viewProof')}</a>` : ''}</div><div class="row-actions"><button class="button small primary" data-review="${esc(item.id)}" data-status="approved" type="button">${t('approve')}</button><button class="button small danger" data-review="${esc(item.id)}" data-status="rejected" type="button">${t('reject')}</button></div></div>`).join('') : `<p class="empty">${t('noProofs')}</p>`;
@@ -711,7 +711,7 @@ function renderAdmin() {
 async function depositVault(event) {
   event.preventDefault();
   try {
-    const data = await api('/api/owner/vault/deposit', {method: 'POST', body: {amountUsdc: Number($('vaultAmount').value), note: 'Owner vault deposit'}});
+    const data = await api('/api/owner/vault/fund', {method: 'POST', body: {amountUsdc: Number($('vaultAmount').value), note: 'Real USDC reserve for Rewards'}});
     toast(t('vaultDepositCreated', {amount: money(data.deposit.amount)}));
     await loadAdmin();
   } catch (error) { toast(errorMessage(error.message)); }
