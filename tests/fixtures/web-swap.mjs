@@ -17,7 +17,7 @@ export async function swapFixture(payer,{nativeInput=true,now=Date.now(),slippag
   ...(nativeInput?[ix(I.SYSTEM,[meta(payer,true,true),meta(source,true)],concat(little(2,4),little(input,8))),ix(I.TOKEN,[meta(source,true)],Uint8Array.of(17))]:[]),
   ix(I.JUPITER,[meta(payer,false,true),meta(source,true),meta(destination,true),meta(inputMint),meta(outputMint),meta(I.TOKEN),meta(I.TOKEN),meta(I.JUPITER),meta(event),meta(I.JUPITER)],route),
   ix(I.TOKEN,[meta(nativeInput?source:destination,true),meta(payer,true),meta(payer,false,true)],Uint8Array.of(9))];
- const preparation={network:'solana-mainnet-beta',taker:payer,inputMint,outputMint,inAmount:String(input),outAmount:String(quoted),minimumOut:String(minimum),slippageBps,instructions,blockhash:bs58.encode(new Uint8Array(32).fill(8)),lastValidBlockHeight:'500',receivedAt:now,expiresAt:now+15000,requiresNativeValidation:true,executable:false};
+ const preparation={network:'solana-mainnet-beta',taker:payer,inputMint,outputMint,inAmount:String(input),outAmount:String(quoted),minimumOut:String(minimum),slippageBps,instructions,blockhash:bs58.encode(new Uint8Array(32).fill(8)),lastValidBlockHeight:'500',receivedAt:now,expiresAt:now+60000,requiresNativeValidation:true,executable:false};
  const sol=1000000000,fee=5000,rent=2039280;
  const system=lamports=>({owner:I.SYSTEM,executable:false,lamports,data:encoded(new Uint8Array())});
  const mint=decimals=>{const d=new Uint8Array(82);d[44]=decimals;d[45]=1;return {owner:I.TOKEN,executable:false,lamports:rent,data:encoded(d)};};
