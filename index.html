@@ -3760,7 +3760,7 @@
         overscroll-behavior: contain;
       }
 
-      .top-actions .pill-btn:not(#learnBtn):not(#marketsBtn):not(#tradingDemoBtn):not(#liveTopBtn):not(#rewardsTopBtn):not(#fairLaunchBtn):not(#sniperBtn):not(#walletBtn):not(#topThemeBtn):not(#topSettingsBtn) {
+      .top-actions .pill-btn:not(#learnBtn):not(#marketsBtn):not(#tradingDemoBtn):not(#liveTopBtn):not(#rewardsTopBtn):not(#fairLaunchBtn):not(#sniperBtn):not(#degenBtn):not(#walletBtn):not(#topThemeBtn):not(#topSettingsBtn) {
         display: none;
       }
 
@@ -4137,6 +4137,7 @@
         <button class="side-action" id="sideLiveBtn" type="button"><span>◎</span><span>Live trading</span></button>
         <button class="side-action" id="sideRewardsBtn" type="button"><span>✦</span><span>Jamd's Rewards</span></button>
         <button class="side-action" id="sideSniperBtn" type="button"><span>◎</span><span>Sniper</span></button>
+        <button class="side-action" id="sideDegenBtn" type="button"><span>⚡</span><span>Degen</span></button>
         <button class="side-action" id="sideFuturesBtn" type="button"><span>⇅</span><span>Futures</span></button>
         <button class="side-action" id="sideAutomationBtn" type="button"><span>◷</span><span>Automation 24/7</span></button>
         <button class="side-action" id="sideAssetsBtn" type="button"><span>◈</span><span>Assets</span></button>
@@ -4172,6 +4173,7 @@
           <button class="pill-btn" id="rewardsTopBtn" type="button" title="Jamd's Rewards">Rewards</button>
           <button class="pill-btn" id="fairLaunchBtn" type="button">Fair Launch</button>
             <a class="pill-btn" id="sniperBtn" href="/sniper.html">Sniper</a>
+          <a class="pill-btn" id="degenBtn" href="/degen.html">Degen</a>
           <button class="pill-btn" id="walletBtn" type="button"><span data-wallet-button-label>Wallet</span></button>
           <button class="pill-btn" id="voiceModeBtn" type="button">Voice off</button>
           <button class="pill-btn" id="saveChatBtn" type="button">Save</button>
@@ -5475,7 +5477,7 @@
       const MOBILE_OAUTH_URL = "jamddmaj://oauth";
       const MOBILE_GOOGLE_URL = "jamddmaj://google";
       const MOBILE_REWARDS_URL = "jamddmaj://rewards";
-      let APP_VERSION = "1.81.207";
+      let APP_VERSION = "1.81.208";
       const GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/JamdDmaj1/JamdDmaj/releases/latest";
       const DEFAULT_APK_URL = "https://github.com/JamdDmaj1/JamdDmaj/releases/latest/download/JamdDmaj-AI.apk";
       const BACKUP_API_URL = `${WEB_APP_URL}api/backup`;
@@ -15296,6 +15298,7 @@ async function fetchCryptoComparePrices() {
         if (event.origin === location.origin && event.data?.type === "jamddmaj-live-close") closeLiveApp();
       });
       document.getElementById("sideSniperBtn")?.addEventListener("click", () => { location.href = "./sniper.html"; });
+  document.getElementById("sideDegenBtn")?.addEventListener("click", () => { location.href = "./degen.html"; });
       for (const [id,view] of [["sideFuturesBtn","futures"],["sideAutomationBtn","automation"],["sideAssetsBtn","assets"]]) {
         document.getElementById(id).addEventListener("click", () => {
           const route = new URLSearchParams({view,lang:resolvedLanguage()});
@@ -16055,7 +16058,7 @@ if (tgResult) {
   <button class="rewards-app-back" id="rewardsAppBack" type="button">← Back to app</button>
 </section>
 <script type="module" src="fair-launch-ui.js?v=1.38.27"></script>
-  <script type="module" src="wallet-login-ui.js?v=1.81.207"></script>
+  <script type="module" src="wallet-login-ui.js?v=1.81.208"></script>
   <script type="module" src="web-trial-ui.js"></script>
   <script type="module" src="jamd-credit-ui.js"></script>
   <script type="module" src="first-visit-ui.js"></script>
