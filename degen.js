@@ -89,6 +89,13 @@ async function startGoogleAuth() {
   }
 }
 
+function syncUnlimited() {
+  const unlimited = $('degenUnlimited')?.checked === true;
+  const daily = $('degenDaily');
+  if (daily) daily.disabled = unlimited;
+  if ($('degenUnlimited')) $('degenUnlimited').closest('.degen-check')?.classList.toggle('active', unlimited);
+}
+
 function renderStatus(data) {
   const cfg = data.config || {};
   $('degenStatus').textContent = data.ok ? (cfg.enabled ? 'Live' : 'Paused') : 'Offline';
@@ -104,7 +111,9 @@ function renderStatus(data) {
     $('degenSl').value = cfg.stopLossPct ?? 25;
     $('degenDaily').value = cfg.maxDailyUsd ?? 2;
     $('degenMaxOpen').value = cfg.maxOpen ?? 1;
+    $('degenUnlimited').checked = cfg.unlimitedDaily === true;
     $('degenEnabled').checked = cfg.enabled === true;
+    syncUnlimited();
     $('degenForm').dataset.loaded = '1';
   }
   const positions = Array.isArray(data.positions) ? data.positions : [];
@@ -225,12 +234,16 @@ async function loadCandidates() {
   }
 }
 
+$('degenUnlimited')?.addEventListener('change', () => { syncUnlimited(); if ($('degenUnlimited').checked) $('degenSaveNote').textContent = 'No daily cap: Degen may spend the entire SOL balance today.'; });
+
 $('degenForm').addEventListener('submit', async event => {
   event.preventDefault();
   const note = $('degenSaveNote');
   if (!token()) { note.textContent = 'Sign in with Google above to save settings.'; void startGoogleAuth(); return; }
   const enabled = $('degenEnabled').checked;
+  const unlimitedDaily = $('degenUnlimited').checked;
   if (enabled && !window.confirm('Enable real automatic buys with the custodial wallet? New tokens can lose 100%.')) return;
+  if (unlimitedDaily && !window.confirm('Remove the daily spending cap? Degen may spend your entire SOL balance today. Continue?')) return;
   const button = $('degenSave');
   button.disabled = true; note.textContent = 'Saving…';
   try {
@@ -239,7 +252,7 @@ $('degenForm').addEventListener('submit', async event => {
       body: JSON.stringify({
         amountUsd: Number($('degenAmount').value), takeProfitPct: Number($('degenTp').value),
         stopLossPct: Number($('degenSl').value), maxDailyUsd: Number($('degenDaily').value),
-        maxOpen: Number($('degenMaxOpen').value), enabled
+        maxOpen: Number($('degenMaxOpen').value), unlimitedDaily, enabled
       })
     });
     note.textContent = enabled ? 'Automatic execution enabled.' : 'Automatic execution paused.';

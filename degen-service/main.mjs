@@ -65,7 +65,7 @@ async function buy() {
   if (state.positions.some(p => p.mint === row.candidate.mint)) { console.log('token already traded; cooldown'); return; }
   const today = new Date().toISOString().slice(0, 10);
   const spentToday = state.positions.filter(p => String(p.openedAt || '').startsWith(today)).reduce((n, p) => n + Number(p.usd || 0), 0);
-  if (spentToday + Number(config.amountUsd) > Number(config.maxDailyUsd || 2)) { console.log('daily budget reached', spentToday); return; }
+  if (config.unlimitedDaily !== true && spentToday + Number(config.amountUsd) > Number(config.maxDailyUsd || 2)) { console.log('daily budget reached', spentToday); return; }
   const plan = await planBuy(row, owner.address);
   console.log('BUY PLAN', JSON.stringify({
     symbol: plan.candidate.symbol, mint: plan.candidate.mint, amountUsd: Number(config.amountUsd),

@@ -5,6 +5,7 @@ import {existsSync, readFileSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {scanDegen} from './lib/scanner.mjs';
 import {solUsdPrice} from './lib/jupiter.mjs';
+import {readEnv} from './lib/custody.mjs';
 import {tokenPairs, bestPair, rugReport} from '../degen-lab/lib/sources.mjs';
 import {normalizeCandidate, scoreCandidate} from '../degen-lab/lib/score.mjs';
 
@@ -13,6 +14,8 @@ const CONFIG = join(ROOT, 'config.json');
 const STATE = join(ROOT, 'state.json');
 const PORT = Number(process.env.DEGEN_API_PORT || 8792);
 const REWARDS = process.env.REWARDS_API_URL || 'http://127.0.0.1:8791';
+const REWARDS_ENV = process.env.REWARDS_ENV || '/etc/jamddmaj-rewards/rewards.env';
+const REWARDS_PROXY_SECRET = readEnv(REWARDS_ENV).REWARDS_PROXY_SECRET || '';
 const ALLOWED = new Set(['https://www.jamddmaj.com', 'https://localhost', 'capacitor://localhost', 'http://localhost', 'http://127.0.0.1:52585']);
 
 function readJson(path, fallback) { try { return JSON.parse(readFileSync(path, 'utf8')); } catch { return fallback; } }
@@ -40,7 +43,7 @@ async function body(request) {
 async function auth(request) {
   const header = String(request.headers.authorization || '');
   if (!header.startsWith('Bearer ')) return null;
-  const response = await fetch(REWARDS + '/api/me', {headers: {Authorization: header, Accept: 'application/json'}, signal: AbortSignal.timeout(8000)});
+  const response = await fetch(REWARDS + '/api/me', {headers: {Authorization: header, Accept: 'application/json', 'x-rewards-proxy-secret': REWARDS_PROXY_SECRET}, signal: AbortSignal.timeout(8000)});
   if (!response.ok) return null;
   const data = await response.json().catch(() => null);
   return data?.user || data?.me || null;
@@ -79,7 +82,7 @@ const server = http.createServer(async (request, response) => {
       const cfg = config(), st = state();
       return send(request, response, 200, {
         ok: true,
-        config: {mode: cfg.mode, enabled: cfg.enabled, amountUsd: cfg.amountUsd, takeProfitPct: cfg.takeProfitPct, stopLossPct: cfg.stopLossPct, maxOpen: cfg.maxOpen, maxDailyUsd: cfg.maxDailyUsd, email: mask(cfg.email)},
+        config: {mode: cfg.mode, enabled: cfg.enabled, amountUsd: cfg.amountUsd, takeProfitPct: cfg.takeProfitPct, stopLossPct: cfg.stopLossPct, maxOpen: cfg.maxOpen || 1, maxDailyUsd: cfg.maxDailyUsd, unlimitedDaily: cfg.unlimitedDaily === true, email: mask(cfg.email)},
         positions: st.positions || [],
         balances: await balances().catch(() => null)
       });
@@ -120,17 +123,18 @@ const server = http.createServer(async (request, response) => {
       const amountUsd = Number(input.amountUsd);
       const takeProfitPct = Number(input.takeProfitPct);
       const stopLossPct = Number(input.stopLossPct);
-      const maxDailyUsd = Number(input.maxDailyUsd);
+      const unlimitedDaily = input.unlimitedDaily === true;
+      const maxDailyUsd = unlimitedDaily ? Number(cfg.maxDailyUsd || input.maxDailyUsd || 0) : Number(input.maxDailyUsd);
       const maxOpen = Number(input.maxOpen ?? 1);
       if (!Number.isInteger(maxOpen) || maxOpen < 1 || maxOpen > 10) return send(request, response, 400, {ok: false, error: 'invalid_max_open'});
-      if (!(amountUsd >= 0.5 && amountUsd <= 100) || !(takeProfitPct >= 1 && takeProfitPct <= 500) || !(stopLossPct >= 1 && stopLossPct <= 90) || !(maxDailyUsd >= amountUsd && maxDailyUsd <= 500)) {
+      if (!(amountUsd >= 0.5 && amountUsd <= 100) || !(takeProfitPct >= 1 && takeProfitPct <= 500) || !(stopLossPct >= 1 && stopLossPct <= 90) || (!unlimitedDaily && !(maxDailyUsd >= amountUsd && maxDailyUsd <= 500))) {
         return send(request, response, 400, {ok: false, error: 'invalid_config'});
       }
       const enabled = input.enabled === true;
       const mode = enabled ? 'live' : 'dry-run';
-      const next = {...cfg, amountUsd, takeProfitPct, stopLossPct, maxDailyUsd, maxOpen, enabled, mode};
+      const next = {...cfg, amountUsd, takeProfitPct, stopLossPct, maxDailyUsd, maxOpen, unlimitedDaily, enabled, mode};
       writeFileSync(CONFIG, JSON.stringify(next, null, 2));
-      return send(request, response, 200, {ok: true, config: {amountUsd, takeProfitPct, stopLossPct, maxDailyUsd, maxOpen, enabled, mode}});
+      return send(request, response, 200, {ok: true, config: {amountUsd, takeProfitPct, stopLossPct, maxDailyUsd, maxOpen, unlimitedDaily, enabled, mode}});
     }
     return send(request, response, 404, {ok: false, error: 'not_found'});
   } catch (error) {
