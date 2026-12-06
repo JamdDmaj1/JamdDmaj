@@ -10,8 +10,11 @@ export function normalizeCandidate({mint, profile = {}, pair, rug = {}}) {
   const risks = Array.isArray(report.risks) ? report.risks : (Array.isArray(summary.risks) ? summary.risks : []);
   const topHolders = Array.isArray(report.topHolders) ? report.topHolders : [];
   const top10 = topHolders
-    .filter(holder => holder?.insider !== true)
     .slice(0, 10)
+    .reduce((sum, holder) => sum + finite(holder?.pct), 0);
+  const insiderPct = topHolders
+    .slice(0, 10)
+    .filter(holder => holder?.insider === true)
     .reduce((sum, holder) => sum + finite(holder?.pct), 0);
   const socials = Array.isArray(pair?.info?.socials) ? pair.info.socials : [];
   const websites = Array.isArray(pair?.info?.websites) ? pair.info.websites : [];
@@ -49,6 +52,7 @@ export function normalizeCandidate({mint, profile = {}, pair, rug = {}}) {
     lpLockedPct: lpLockedPct == null ? null : pct(lpLockedPct),
     rugScore,
     top10Pct: top10,
+    insiderPct,
     creatorBalance: finite(report?.creatorBalance),
     supply: finite(token?.supply),
     decimals: Number.isInteger(Number(token?.decimals)) ? Number(token.decimals) : null,
@@ -69,6 +73,7 @@ export function scoreCandidate(candidate) {
   if (candidate.lpLockedPct == null) { safety -= 20; reasons.push('LP lock unknown'); }
   else if (candidate.lpLockedPct < 80) { safety -= 30; reasons.push(`LP locked only ${candidate.lpLockedPct.toFixed(0)}%`); }
   else if (candidate.lpLockedPct < 95) { safety -= 10; reasons.push(`LP locked ${candidate.lpLockedPct.toFixed(0)}%`); }
+  if (candidate.insiderPct > 5) { safety -= 25; reasons.push(`insider holders ${candidate.insiderPct.toFixed(0)}%`); }
   if (candidate.top10Pct > 50) { safety -= 30; reasons.push(`top10 holders ${candidate.top10Pct.toFixed(0)}%`); }
   else if (candidate.top10Pct > 35) { safety -= 15; reasons.push(`top10 holders ${candidate.top10Pct.toFixed(0)}%`); }
   if (candidate.liquidityUsd < 5000) { safety -= 30; reasons.push('liquidity below $5k'); }
@@ -83,7 +88,7 @@ export function scoreCandidate(candidate) {
   if (candidate.change5m > 0) momentum += 6;
   if (candidate.change1h > 25) momentum += 10; else if (candidate.change1h < -20) momentum -= 15;
   if (candidate.liquidityUsd > 0 && candidate.volume5m / candidate.liquidityUsd > 0.15) momentum += 10;
-  if (candidate.ageMinutes != null && candidate.ageMinutes < 5) momentum += 6;
+  if (candidate.ageMinutes != null && candidate.ageMinutes >= 10) momentum += 4;
   if (candidate.ageMinutes != null && candidate.ageMinutes > 720) momentum -= 15;
   const hasTwitter = [...candidate.socials, ...candidate.profileLinks].some(link => /x\.com|twitter\.com/i.test(link.url));
   const hasCommunity = candidate.socials.length + candidate.profileLinks.length + candidate.websites.length > 0;
@@ -92,35 +97,41 @@ export function scoreCandidate(candidate) {
   momentum = Math.max(0, Math.min(100, Math.round(momentum)));
 
   const degenScore = Math.round(safety * 0.65 + momentum * 0.35);
-  const ageReady = candidate.ageMinutes != null && candidate.ageMinutes >= 5;
-  const hardGate = safety >= 85
+  const ageReady = candidate.ageMinutes != null && candidate.ageMinutes >= 10;
+  const hardGate = safety >= 90
     && degenScore >= 80
-    && momentum >= 60
-    && candidate.liquidityUsd >= 12000
+    && momentum >= 65
+    && candidate.liquidityUsd >= 20000
     && candidate.lpLockedPct != null && candidate.lpLockedPct >= 95
     && !candidate.mintAuthority && !candidate.freezeAuthority
-    && candidate.top10Pct <= 35
+    && candidate.top10Pct <= 30
+    && candidate.insiderPct <= 5
+    && candidate.change1h <= 80
+    && candidate.change5m <= 25
     && ageReady
     && hasTwitter
     && hasCommunity
     && !critical.length;
-  const sellPressure = candidate.buys5m < candidate.sells5m * 1.05;
-  const weakHourly = buyRatio < 0.52;
+  const sellPressure = candidate.buys5m < candidate.sells5m * 1.2;
+  const weakHourly = buyRatio < 0.55;
   const autoEligible = hardGate && !sellPressure && !weakHourly;
   const paperEligible = hardGate;
   const gateReasons = [...reasons];
-  if (safety < 85) gateReasons.push('safety below 85');
+  if (safety < 90) gateReasons.push('safety below 90');
   if (degenScore < 80) gateReasons.push('degen score below 80');
   if (momentum < 60) gateReasons.push('momentum below 60');
   if (candidate.lpLockedPct == null) gateReasons.push('LP lock unknown');
   else if (candidate.lpLockedPct < 95) gateReasons.push('LP lock below 95%');
-  if (candidate.top10Pct > 35) gateReasons.push('top10 above 35%');
-  if (candidate.liquidityUsd < 12000) gateReasons.push('liquidity below 12k');
-  if (!ageReady) gateReasons.push('age below 5 minutes');
+  if (candidate.top10Pct > 30) gateReasons.push('top10 above 30%');
+  if (candidate.insiderPct > 5) gateReasons.push('insider holders above 5%');
+  if (candidate.liquidityUsd < 20000) gateReasons.push('liquidity below 20k');
+  if (!ageReady) gateReasons.push('age below 10 minutes');
   if (!hasTwitter) gateReasons.push('no X/Twitter link');
   if (!hasCommunity) gateReasons.push('no social/community link');
   if (sellPressure) gateReasons.push('5m sell pressure');
-  if (weakHourly) gateReasons.push('1h buy ratio below 52%');
+  if (weakHourly) gateReasons.push('1h buy ratio below 55%');
+  if (candidate.change1h > 80) gateReasons.push('1h move above 80%');
+  if (candidate.change5m > 25) gateReasons.push('5m move above 25%');
 
   const grade = safety >= 85 && momentum >= 65 ? 'A'
     : safety >= 75 && momentum >= 55 ? 'B'

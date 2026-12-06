@@ -18,7 +18,20 @@ const state = existsSync(STATE) ? JSON.parse(readFileSync(STATE, 'utf8')) : {pos
 const saveState = () => writeFileSync(STATE, JSON.stringify(state, null, 2));
 const env = readEnv(process.env.REWARDS_ENV || '/etc/jamddmaj-rewards/rewards.env');
 const rpcUrl = process.env.SOLANA_RPC_URL || env.SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
+async function tokenRawBalance(mint, owner) {
+  const response = await fetch(rpcUrl, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({jsonrpc: '2.0', id: 1, method: 'getTokenAccountsByOwner', params: [owner, {mint}, {encoding: 'jsonParsed'}]}), signal: AbortSignal.timeout(15000)});
+  const data = await response.json();
+  return (data?.result?.value || []).reduce((sum, row) => sum + Number(row?.account?.data?.parsed?.info?.tokenAmount?.amount || 0), 0);
+}
+
 const openPositions = () => state.positions.filter(p => p.status === 'OPEN');
+
+async function solMarket() {
+  try {
+    const pair = bestPair(await tokenPairs('So11111111111111111111111111111111111111112'));
+    return {change1h: Number(pair?.priceChange?.h1) || 0, change5m: Number(pair?.priceChange?.m5) || 0};
+  } catch { return {change1h: 0, change5m: 0}; }
+}
 const liveAllowed = () => config.enabled === true && config.mode === 'live' && process.argv.includes('--confirm');
 
 function wallet() {
@@ -60,12 +73,29 @@ async function buy() {
     return;
   }
   const owner = wallet();
+  const closed = state.positions.filter(p => p.status === 'CLOSED' && p.closedAt).sort((a, b) => Date.parse(b.closedAt) - Date.parse(a.closedAt));
+  const lastTwo = closed.slice(0, 2);
+  const cooldownMinutes = Number(config.lossStreakCooldownMinutes || 60);
+  if (lastTwo.length === 2 && lastTwo.every(p => Number(p.pnlPct) < 0) && Date.now() - Date.parse(lastTwo[0].closedAt) < cooldownMinutes * 60000) {
+    console.log('loss streak cooldown', Math.round((Date.now() - Date.parse(lastTwo[0].closedAt)) / 60000), 'minutes');
+    return;
+  }
+  const market = await solMarket();
+  if (market.change1h < -3 && market.change5m < -0.5) {
+    console.log('market guard: SOL falling', market.change1h.toFixed(2), market.change5m.toFixed(2));
+    return;
+  }
   const row = await chooseCandidate();
   if (!row) { console.log('no auto candidate'); return; }
   if (state.positions.some(p => p.mint === row.candidate.mint)) { console.log('token already traded; cooldown'); return; }
   const today = new Date().toISOString().slice(0, 10);
   const spentToday = state.positions.filter(p => String(p.openedAt || '').startsWith(today)).reduce((n, p) => n + Number(p.usd || 0), 0);
   if (config.unlimitedDaily !== true && spentToday + Number(config.amountUsd) > Number(config.maxDailyUsd || 2)) { console.log('daily budget reached', spentToday); return; }
+  state.watch = state.watch || {};
+  const watchedAt = Number(state.watch[row.candidate.mint] || 0);
+  if (!watchedAt) { state.watch[row.candidate.mint] = Date.now(); saveState(); console.log('watching confirmation', row.candidate.symbol); return; }
+  if (Date.now() - watchedAt < 45000) { console.log('confirmation waiting', row.candidate.symbol, Math.round((Date.now() - watchedAt) / 1000)); return; }
+  delete state.watch[row.candidate.mint]; saveState();
   const plan = await planBuy(row, owner.address);
   console.log('BUY PLAN', JSON.stringify({
     symbol: plan.candidate.symbol, mint: plan.candidate.mint, amountUsd: Number(config.amountUsd),
@@ -80,7 +110,7 @@ async function buy() {
   const position = {
     id: randomUUID(), mint: plan.candidate.mint, symbol: plan.candidate.symbol,
     decimals: plan.candidate.decimals, amountRaw: plan.quote.outAmount,
-    entryPriceUsd: plan.candidate.priceUsd, entryLiquidityUsd: plan.candidate.liquidityUsd, entryTop10Pct: plan.candidate.top10Pct, entrySafetyScore: plan.scores?.safetyScore ?? null, entryPairAddress: plan.candidate.pairAddress, entryVolume1h: plan.candidate.volume1h, usd: Number(config.amountUsd),
+    entryPriceUsd: plan.candidate.priceUsd, entryLiquidityUsd: plan.candidate.liquidityUsd, entryTop10Pct: plan.candidate.top10Pct, entrySafetyScore: plan.scores?.safetyScore ?? null, entryInsiderPct: plan.candidate.insiderPct ?? null, entryMomentumScore: plan.scores?.momentumScore ?? null, entryDegenScore: plan.scores?.degenScore ?? null, entryChange1h: plan.candidate.change1h, entryChange5m: plan.candidate.change5m, entryBuys5m: plan.candidate.buys5m, entrySells5m: plan.candidate.sells5m, entryPairAddress: plan.candidate.pairAddress, entryVolume1h: plan.candidate.volume1h, usd: Number(config.amountUsd),
     takeProfitPct: Number(config.takeProfitPct), stopLossPct: Number(config.stopLossPct),
     openedAt: new Date().toISOString(),
     buySignature: sent.signature, status: 'OPEN'
@@ -98,9 +128,11 @@ async function emergencySell(id) {
   const pair = bestPair(await tokenPairs(position.mint));
   const price = Number(pair?.priceUsd || position.lastPriceUsd || 0);
   const pnlPct = position.entryPriceUsd > 0 && price > 0 ? ((price - position.entryPriceUsd) / position.entryPriceUsd) * 100 : Number(position.lastPnlPct || 0);
+  const rawBalance = await tokenRawBalance(position.mint, owner.address);
+  if (!rawBalance) throw new Error('NO_TOKEN_BALANCE');
   const q = await quote({
     inputMint: position.mint, outputMint: 'So11111111111111111111111111111111111111112',
-    amount: String(position.amountRaw), slippageBps: Math.max(300, Number(config.slippageBps || 150))
+    amount: String(rawBalance), slippageBps: Math.max(500, Number(config.slippageBps || 150))
   });
   const prepared = await prepareSwap({quoteResponse: q, userPublicKey: owner.address});
   const sent = await signAndSend({swapTransaction: prepared.swapTransaction, keypair: owner.keypair, rpcUrl});
@@ -141,19 +173,23 @@ async function monitor() {
     const liquidityDrop = position.entryLiquidityUsd > 0 ? (1 - Number(position.lastLiquidityUsd) / position.entryLiquidityUsd) * 100 : 0;
     const weakNow = position.lastBuys5m < position.lastSells5m * 0.7;
     position.weakScans = weakNow ? Number(position.weakScans || 0) + 1 : 0;
-    const trailingArmed = Number(position.peakPnlPct) >= 20;
-    const trailingStop = trailingArmed && pnlPct <= Math.max(5, Number(position.peakPnlPct) - 8);
+    const breakEven = Number(position.peakPnlPct) >= 10 && pnlPct <= 0;
+    const trailingArmed = Number(position.peakPnlPct) >= 15;
+    const trailingStop = trailingArmed && pnlPct <= Math.max(3, Number(position.peakPnlPct) - 6);
     let reason = null;
-    if (liquidityDrop >= 65) reason = 'LIQUIDITY_EXIT';
+    if (liquidityDrop >= 40) reason = 'LIQUIDITY_EXIT';
     else if (pnlPct <= -position.stopLossPct) reason = 'STOP_LOSS';
     else if (pnlPct >= position.takeProfitPct) reason = 'TAKE_PROFIT';
+    else if (breakEven) reason = 'BREAK_EVEN';
     else if (trailingStop) reason = 'TRAILING_STOP';
     else if (position.weakScans >= 3 && pnlPct < -5) reason = 'MOMENTUM_EXIT';
     console.log(position.symbol, 'pnl%', position.lastPnlPct, 'peak%', position.peakPnlPct, 'liqDrop%', liquidityDrop.toFixed(1), 'age', Math.round(age), reason || 'hold');
     if (!reason) continue;
+    const rawBalance = await tokenRawBalance(position.mint, owner.address);
+    if (!rawBalance) { console.log('no token balance', position.symbol); continue; }
     const q = await quote({
       inputMint: position.mint, outputMint: 'So11111111111111111111111111111111111111112',
-      amount: String(position.amountRaw), slippageBps: Number(config.slippageBps || 150)
+      amount: String(rawBalance), slippageBps: Math.max(300, Number(config.slippageBps || 150))
     });
     const prepared = await prepareSwap({quoteResponse: q, userPublicKey: owner.address});
     if (!liveAllowed()) {
