@@ -108,3 +108,13 @@ test("fast reversal of a tokenized equity stays out of Telegram", () => {
   assert.equal(signal.telegramEligible, false);
   assert.equal(signal.bitgetEligible, false);
 });
+
+test("fast reversal of a tokenized commodity remains Bitget-executable", () => {
+  const signal = buildFastReversalSignal({
+    id: "XAU-SHORT-1", baseSymbol: "XAU", pair: "XAUUSDT", side: "SHORT", leverage: 10,
+    score: 13, telegramEligible: false, category: "Tokenized commodity",
+    riskFlags: ["TOKENIZED_COMMODITY"], setupType: "trend-continuation"
+  }, {price: 4200, atrPercent: 0.01, adx: 25, trend: "bullish alignment", higherTrend: "bearish 4h alignment", microTrend: "bullish 15m confirmation"});
+  assert.equal(signal.bitgetEligible, true);
+  assert.equal(signal.executionTier, "auto");
+});
