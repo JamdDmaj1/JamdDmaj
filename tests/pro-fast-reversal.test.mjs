@@ -34,7 +34,7 @@ test("fast reversal falls back to 1h when 15m is unavailable", () => {
   assert.equal(isFastReversal("SHORT", { ...base, microTrend: "15m unavailable" }), true);
 });
 
-test("fast reversal builds an opposite paper/watch signal with levels", () => {
+test("fast reversal builds an opposite executable signal with levels", () => {
   const parent = {
     id: "BTC-SHORT-1",
     baseSymbol: "BTC",
@@ -55,7 +55,8 @@ test("fast reversal builds an opposite paper/watch signal with levels", () => {
   });
   assert.equal(signal.side, "LONG");
   assert.equal(signal.setupType, "fast-reversal");
-  assert.equal(signal.bitgetEligible, false);
+  assert.equal(signal.bitgetEligible, true);
+  assert.equal(signal.executionTier, "auto");
   assert.equal(signal.telegramEligible, true);
   assert.ok(signal.tp1 > signal.entry);
   assert.ok(signal.sl < signal.entry);
@@ -81,7 +82,7 @@ test("fast reversal of a study crypto becomes a Telegram alert", () => {
     microTrend: "bullish 15m confirmation"
   });
   assert.equal(signal.telegramEligible, true);
-  assert.equal(signal.bitgetEligible, false);
+  assert.equal(signal.bitgetEligible, true);
 });
 
 test("fast reversal of a tokenized equity stays out of Telegram", () => {
@@ -105,4 +106,5 @@ test("fast reversal of a tokenized equity stays out of Telegram", () => {
     microTrend: "bullish 15m confirmation"
   });
   assert.equal(signal.telegramEligible, false);
+  assert.equal(signal.bitgetEligible, false);
 });
