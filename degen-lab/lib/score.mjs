@@ -101,10 +101,11 @@ export function scoreCandidate(candidate) {
   const hardGate = safety >= 90
     && degenScore >= 80
     && momentum >= 65
-    && candidate.liquidityUsd >= 20000
+    && candidate.liquidityUsd >= 25000
+    && candidate.volume1h <= candidate.liquidityUsd * 20
     && candidate.lpLockedPct != null && candidate.lpLockedPct >= 95
     && !candidate.mintAuthority && !candidate.freezeAuthority
-    && candidate.top10Pct <= 30
+    && candidate.top10Pct <= 28
     && candidate.insiderPct <= 5
     && candidate.change1h <= 80
     && candidate.change5m <= 25
@@ -122,9 +123,10 @@ export function scoreCandidate(candidate) {
   if (momentum < 60) gateReasons.push('momentum below 60');
   if (candidate.lpLockedPct == null) gateReasons.push('LP lock unknown');
   else if (candidate.lpLockedPct < 95) gateReasons.push('LP lock below 95%');
-  if (candidate.top10Pct > 30) gateReasons.push('top10 above 30%');
+  if (candidate.top10Pct > 28) gateReasons.push('top10 above 28%');
   if (candidate.insiderPct > 5) gateReasons.push('insider holders above 5%');
-  if (candidate.liquidityUsd < 20000) gateReasons.push('liquidity below 20k');
+  if (candidate.liquidityUsd < 25000) gateReasons.push('liquidity below 25k');
+  if (candidate.liquidityUsd > 0 && candidate.volume1h > candidate.liquidityUsd * 20) gateReasons.push('1h turnover above 20x liquidity');
   if (!ageReady) gateReasons.push('age below 10 minutes');
   if (!hasTwitter) gateReasons.push('no X/Twitter link');
   if (!hasCommunity) gateReasons.push('no social/community link');
