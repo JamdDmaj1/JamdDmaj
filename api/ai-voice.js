@@ -12,7 +12,7 @@ import {
   sanitizeNeuralText
 } from "../lib/neural-voice.js";
 
-export const config = { runtime: "nodejs", maxDuration: 30 };
+export const config = { maxDuration: 30 };
 
 const MAX_BODY_BYTES = 12_000;
 const MAX_INPUT_CHARS = 4_000;
