@@ -5479,7 +5479,7 @@
       const MOBILE_OAUTH_URL = "jamddmaj://oauth";
       const MOBILE_GOOGLE_URL = "jamddmaj://google";
       const MOBILE_REWARDS_URL = "jamddmaj://rewards";
-      let APP_VERSION = "1.81.226";
+      let APP_VERSION = "1.81.227";
       const GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/JamdDmaj1/JamdDmaj/releases/latest";
       const DEFAULT_APK_URL = "https://github.com/JamdDmaj1/JamdDmaj/releases/latest/download/JamdDmaj-AI.apk";
       const BACKUP_API_URL = `${WEB_APP_URL}api/backup`;
@@ -6851,6 +6851,7 @@
       let bargeInRestartTimer = null;
       let bargeInFinalizeTimer = null;
       let activeAssistantSpeechText = "";
+      const activeVoiceStreams = new Set();
       let voiceConversationActive = Boolean(settings.autoSpeak);
       let shouldRestartVoice = voiceConversationActive;
       let voiceRecognitionRunning = false;
@@ -10256,6 +10257,7 @@ function renderProServerHistory(history) {
         } else {
           voiceRecognitionStarting = false;
           speechSessionId += 1;
+          cancelActiveVoiceStreams(false);
           stopNeuralSpeech();
           stopBargeInListening();
           activeAssistantSpeechText = "";
@@ -11215,6 +11217,7 @@ async function openAppUpdateDownload() {
           try { voiceRecognition?.stop(); } catch {}
         }
         activeController = new AbortController();
+        let voiceTurn = null;
         try {
           const currentUserRequest = userMessage.content;
           if (localProductHelp) {
@@ -11238,15 +11241,22 @@ async function openAppUpdateDownload() {
             ? buildDirectLiveAnswer(latestFreeLiveLookup)
             : "";
           if (directLiveAnswer) {
+            if (settings.autoSpeak && voiceConversationActive && settings.voiceName === NEURAL_VOICE_ID) {
+              voiceTurn = createVoiceStream();
+            }
             await revealAnswerText(directLiveAnswer, part => {
               assistantMessage.content += part;
+              voiceTurn?.push(part);
               updateLastMessage(assistantMessage);
             }, activeController.signal);
             assistantMessage.streaming = false;
             chat.updatedAt = new Date().toISOString();
             persistChats();
             renderAll();
-            if (settings.autoSpeak) await speak(assistantMessage.content);
+            if (voiceTurn) {
+              voiceTurn.finish();
+              if (voiceTurn.state.failed) await speak(assistantMessage.content);
+            } else if (settings.autoSpeak) await speak(assistantMessage.content);
             return;
           }
           const apiMessages = buildApiMessages(chat.messages, freeLiveContext);
@@ -11261,13 +11271,19 @@ async function openAppUpdateDownload() {
           if (!response.ok) throw new Error(await readApiError(response));
           if (!response.body) throw new Error("This browser did not provide a response stream.");
 
+          if (settings.autoSpeak && voiceConversationActive && settings.voiceName === NEURAL_VOICE_ID) {
+            voiceTurn = createVoiceStream();
+          }
           await consumeStream(response.body, (token) => {
             assistantMessage.content += token;
+            voiceTurn?.push(token);
             updateLastMessage(assistantMessage);
           });
 
           assistantMessage.content = cleanProviderOutput(assistantMessage.content);
           if (!isUsableAssistantContent(assistantMessage.content)) {
+            voiceTurn?.cancel(true);
+            voiceTurn = null;
             assistantMessage.content = await retryEmptyChatResponse(apiMessages);
             updateLastMessage(assistantMessage);
           }
@@ -11275,8 +11291,21 @@ async function openAppUpdateDownload() {
           chat.updatedAt = new Date().toISOString();
           persistChats();
           renderAll();
-          if (settings.autoSpeak) await speak(assistantMessage.content);
+          if (voiceTurn) {
+            voiceTurn.finish();
+            if (voiceTurn.state.failed) await speak(assistantMessage.content);
+          } else if (settings.autoSpeak) await speak(assistantMessage.content);
         } catch (error) {
+          if (voiceTurn) {
+            const interrupted = bargeInInterrupted;
+            voiceTurn.cancel(!interrupted);
+            if (!interrupted && voiceState === "speaking") {
+              stopNeuralSpeech();
+              stopBargeInListening();
+              activeAssistantSpeechText = "";
+              updateVoiceStatus("ready");
+            }
+          }
           if (error.name === "AbortError") {
             assistantMessage.content ||= "Response stopped.";
           } else {
@@ -11992,31 +12021,7 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
         try {
           for (const chunk of chunks) {
             if (sessionId !== speechSessionId) return true;
-            const controller = new AbortController();
-            neuralSpeechAbort = controller;
-            let response;
-            try {
-              response = await fetch("/api/ai-voice", {
-                method: "POST",
-                headers: {
-                  "Content-Type": "application/json",
-                  "X-JamdDmaj-Device": getDeviceId(),
-                  "X-JamdDmaj-Version": APP_VERSION
-                },
-                body: JSON.stringify({
-                  text: chunk,
-                  locale: spokenLocale,
-                  style: settings.voiceStyle
-                }),
-                signal: controller.signal
-              });
-            } finally {
-              if (neuralSpeechAbort === controller) neuralSpeechAbort = null;
-            }
-            if (!response.ok) throw new Error(`neural-voice-${response.status}`);
-            if (sessionId !== speechSessionId) return true;
-            const blob = await response.blob();
-            if (!blob.size) throw new Error("neural-voice-empty");
+            const blob = await fetchNeuralAudioBlob(chunk, sessionId, spokenLocale);
             if (sessionId !== speechSessionId) return true;
             await playNeuralAudioBlob(blob);
           }
@@ -12031,8 +12036,223 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
         }
       }
 
+      function drainVoiceStreamBuffer(state, final = false) {
+        while (state.buffer.trim()) {
+          let cut = -1;
+          if (final) {
+            cut = state.buffer.length;
+          } else {
+            const sentence = /[.!?…](?=\s|$)/.exec(state.buffer);
+            if (sentence && sentence.index >= 4) {
+              cut = sentence.index + 1;
+            } else {
+              const limit = state.started ? 180 : 110;
+              if (state.buffer.length >= limit) {
+                const slice = state.buffer.slice(0, limit);
+                const space = slice.lastIndexOf(" ");
+                cut = space >= 35 ? space : slice.length;
+              }
+            }
+          }
+          if (cut <= 0) break;
+          const segment = state.buffer.slice(0, cut).trim();
+          state.buffer = state.buffer.slice(cut).replace(/^\s+/, "");
+          if (segment) state.queue.push(segment);
+          if (final) break;
+        }
+      }
+
+      function createVoiceStream() {
+        const state = {
+          queue: [],
+          buffer: "",
+          fullText: "",
+          llmDone: false,
+          started: false,
+          cancelled: false,
+          failed: false,
+          sessionId: 0,
+          workerRunning: false,
+          playedAny: false
+        };
+        const turn = {
+          state,
+          push(token) {
+            if (state.cancelled) return;
+            const value = String(token || "");
+            if (!value) return;
+            state.fullText += value;
+            state.buffer += value;
+            if (state.started) activeAssistantSpeechText = state.fullText;
+            drainVoiceStreamBuffer(state, false);
+            ensureVoiceStreamWorker(state);
+          },
+          finish() {
+            if (state.cancelled) return;
+            state.llmDone = true;
+            drainVoiceStreamBuffer(state, true);
+            ensureVoiceStreamWorker(state);
+          },
+          cancel(stopAudio = false) {
+            cancelVoiceStream(state, stopAudio);
+          }
+        };
+        activeVoiceStreams.add(state);
+        return turn;
+      }
+
+      function ensureVoiceStreamWorker(state) {
+        if (state.workerRunning || state.cancelled) return;
+        if (!state.queue.length && !state.llmDone) return;
+        state.workerRunning = true;
+        void runVoiceStream(state).finally(() => {
+          state.workerRunning = false;
+          activeVoiceStreams.delete(state);
+        });
+      }
+
+      async function fetchNeuralAudioBlob(text, sessionId, spokenLocale) {
+        if (!text) throw new Error("neural-voice-empty");
+        let lastError = null;
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+          if (sessionId !== speechSessionId) throw new Error("speech-session-changed");
+          const controller = new AbortController();
+          neuralSpeechAbort = controller;
+          try {
+            const response = await fetch("/api/ai-voice", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "X-JamdDmaj-Device": getDeviceId(),
+                "X-JamdDmaj-Version": APP_VERSION
+              },
+              body: JSON.stringify({
+                text,
+                locale: spokenLocale,
+                style: settings.voiceStyle
+              }),
+              signal: controller.signal
+            });
+            if (!response.ok) {
+              throw Object.assign(new Error(`neural-voice-${response.status}`), {
+                retryable: [502, 503, 504].includes(response.status)
+              });
+            }
+            const blob = await response.blob();
+            if (!blob.size) throw new Error("neural-voice-empty");
+            if (sessionId !== speechSessionId) throw new Error("speech-session-changed");
+            return blob;
+          } catch (error) {
+            if (sessionId !== speechSessionId) throw new Error("speech-session-changed");
+            if (error?.name === "AbortError" || error?.retryable === false) throw error;
+            lastError = error;
+            if (attempt === 2) throw error;
+          } finally {
+            if (neuralSpeechAbort === controller) neuralSpeechAbort = null;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 350 * (attempt + 1)));
+        }
+        throw lastError || new Error("neural-voice-unavailable");
+      }
+
+      async function runVoiceStream(state) {
+        let pending = null;
+        try {
+          while (!state.cancelled) {
+            if (!state.queue.length) {
+              if (state.llmDone) break;
+              await new Promise((resolve) => setTimeout(resolve, 35));
+              continue;
+            }
+            if (!state.started) {
+              state.started = true;
+              state.sessionId = ++speechSessionId;
+              stopNeuralSpeech();
+              if (voiceConversationActive) startBargeInListening();
+              updateVoiceStatus("speaking");
+            }
+            if (state.sessionId !== speechSessionId) {
+              state.cancelled = true;
+              break;
+            }
+            const segment = state.queue.shift();
+            activeAssistantSpeechText = state.fullText;
+            let chunkPromise;
+            if (pending && pending.text === segment) {
+              chunkPromise = pending.promise;
+              pending = null;
+            } else {
+              chunkPromise = fetchNeuralAudioBlob(segment, state.sessionId, speechRequestLanguage());
+            }
+            if (!pending && state.queue.length) {
+              const nextText = state.queue[0];
+              const nextPromise = fetchNeuralAudioBlob(nextText, state.sessionId, speechRequestLanguage());
+              nextPromise.catch(() => {});
+              pending = { text: nextText, promise: nextPromise };
+            }
+            const blob = await chunkPromise;
+            if (state.cancelled || state.sessionId !== speechSessionId) {
+              state.cancelled = true;
+              break;
+            }
+            await playNeuralAudioBlob(blob);
+            if (state.cancelled || state.sessionId !== speechSessionId) {
+              state.cancelled = true;
+              break;
+            }
+            state.playedAny = true;
+          }
+          if (pending) pending.promise.catch(() => {});
+          if (state.cancelled) return;
+          if (state.started) {
+            finishVoicePlayback();
+          } else {
+            voiceSubmitting = false;
+            shouldRestartVoice = voiceConversationActive;
+            if (voiceConversationActive) {
+              updateVoiceStatus("ready");
+              scheduleVoiceRestart(250);
+            }
+          }
+        } catch {
+          if (pending) pending.promise.catch(() => {});
+          if (state.cancelled) return;
+          state.failed = true;
+          state.cancelled = true;
+          state.queue.length = 0;
+          if (state.sessionId === speechSessionId) {
+            stopNeuralSpeech();
+            stopBargeInListening();
+          }
+          activeAssistantSpeechText = "";
+          voiceSubmitting = false;
+          shouldRestartVoice = voiceConversationActive;
+          if (voiceConversationActive) {
+            updateVoiceStatus("ready");
+            scheduleVoiceRestart(250);
+          }
+        }
+      }
+
+      function cancelVoiceStream(state, stopAudio = false) {
+        if (!state || state.cancelled) return;
+        state.cancelled = true;
+        state.queue.length = 0;
+        if (stopAudio) {
+          speechSessionId += 1;
+          stopNeuralSpeech();
+          getNativePlugin("TextToSpeech")?.stop().catch(() => {});
+          if ("speechSynthesis" in window) speechSynthesis.cancel();
+        }
+      }
+
+      function cancelActiveVoiceStreams(stopAudio = false) {
+        for (const state of [...activeVoiceStreams]) cancelVoiceStream(state, stopAudio);
+      }
+
       async function speak(value) {
         const spokenLocale = settings.language === "auto" ? (navigator.language || "en-US") : settings.language;
+        cancelActiveVoiceStreams(true);
         activeAssistantSpeechText = normalizeSpeechText(value).slice(0, 3500);
         if (voiceConversationActive) startBargeInListening();
         if (settings.voiceName === NEURAL_VOICE_ID) {
@@ -12244,6 +12464,8 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
 
       function interruptSpokenReply() {
         speechSessionId += 1;
+        cancelActiveVoiceStreams(false);
+        try { activeController?.abort(); } catch {}
         stopNeuralSpeech();
         stopBargeInListening();
         activeAssistantSpeechText = "";
@@ -15481,6 +15703,8 @@ async function fetchCryptoComparePrices() {
       function beginBargeInInterruption(text, finalResult = false) {
         bargeInInterrupted = true;
         bargeInTranscript = text;
+        cancelActiveVoiceStreams(false);
+        try { activeController?.abort(); } catch {}
         speechSessionId += 1;
         stopNeuralSpeech();
         getNativePlugin("TextToSpeech")?.stop().catch(() => {});
@@ -16472,7 +16696,7 @@ if (tgResult) {
   <button class="rewards-app-back" id="rewardsAppBack" type="button">← Back to app</button>
 </section>
 <script type="module" src="fair-launch-ui.js?v=1.38.27"></script>
-  <script type="module" src="wallet-login-ui.js?v=1.81.226"></script>
+  <script type="module" src="wallet-login-ui.js?v=1.81.227"></script>
   <script type="module" src="web-trial-ui.js"></script>
   <script type="module" src="jamd-credit-ui.js"></script>
   <script type="module" src="first-visit-ui.js"></script>
