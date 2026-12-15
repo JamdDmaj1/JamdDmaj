@@ -232,6 +232,16 @@ await cp(resolve(root, "lib", "fair-launch.js"), resolve(output, "lib", "fair-la
 await cp(resolve(root, "lib", "wallet-security.js"), resolve(output, "lib", "wallet-security.js"));
 await cp(resolve(root, 'lib', 'current-knowledge.js'), resolve(output, 'lib', 'current-knowledge.js'));
 await cp(resolve(root, 'lib', 'voice-barge-in.js'), resolve(output, 'lib', 'voice-barge-in.js'));
+await build({
+  absWorkingDir: root,
+  entryPoints: [resolve(root, "lib/native-voice-plugins.js")],
+  outfile: resolve(output, "lib/native-voice-plugins.js"),
+  bundle: true,
+  format: "iife",
+  platform: "browser",
+  target: ["es2020"],
+  legalComments: "none"
+});
 await cp(resolve(root, "lib", "wallet-standard-registry.js"), resolve(output, "lib", "wallet-standard-registry.js"));
 await cp(resolve(root, "lib", "fair-launch-boost.js"), resolve(output, "lib", "fair-launch-boost.js"));
 await cp(resolve(root, "lib", "fair-launch-locales.js"), resolve(output, "lib", "fair-launch-locales.js"));

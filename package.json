@@ -1,6 +1,6 @@
 {
   "name": "jamddmaj-ai",
-  "version": "1.81.225",
+  "version": "1.81.226",
   "private": true,
   "type": "module",
   "description": "JamdDmaj AI mobile application",
@@ -20,7 +20,7 @@
     "release:prod": "node scripts/deploy-prod.mjs"
   },
   "dependencies": {
-    "@capacitor-community/speech-recognition": "^7.0.1",
+    "@capacitor-community/speech-recognition": "^8.0.0",
     "@capacitor-community/text-to-speech": "^8.0.1",
     "@capacitor/android": "8.4.3",
     "@capacitor/app": "^8.0.0",

@@ -5465,6 +5465,7 @@
   <div class="toast" id="toast" role="status"></div>
 
   <script src="lib/voice-barge-in.js"></script>
+  <script src="lib/native-voice-plugins.js"></script>
   <script>
     (async () => {
       "use strict";
@@ -5478,7 +5479,7 @@
       const MOBILE_OAUTH_URL = "jamddmaj://oauth";
       const MOBILE_GOOGLE_URL = "jamddmaj://google";
       const MOBILE_REWARDS_URL = "jamddmaj://rewards";
-      let APP_VERSION = "1.81.225";
+      let APP_VERSION = "1.81.226";
       const GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/JamdDmaj1/JamdDmaj/releases/latest";
       const DEFAULT_APK_URL = "https://github.com/JamdDmaj1/JamdDmaj/releases/latest/download/JamdDmaj-AI.apk";
       const BACKUP_API_URL = `${WEB_APP_URL}api/backup`;
@@ -10915,7 +10916,7 @@ async function openAppUpdateDownload() {
       }
 
       function getNativePlugin(name) {
-        return window.Capacitor?.Plugins?.[name];
+        return window.Capacitor?.Plugins?.[name] || window.JamdNativePlugins?.[name];
       }
 
       function getOAuthVerifier() {
@@ -16471,7 +16472,7 @@ if (tgResult) {
   <button class="rewards-app-back" id="rewardsAppBack" type="button">← Back to app</button>
 </section>
 <script type="module" src="fair-launch-ui.js?v=1.38.27"></script>
-  <script type="module" src="wallet-login-ui.js?v=1.81.225"></script>
+  <script type="module" src="wallet-login-ui.js?v=1.81.226"></script>
   <script type="module" src="web-trial-ui.js"></script>
   <script type="module" src="jamd-credit-ui.js"></script>
   <script type="module" src="first-visit-ui.js"></script>
