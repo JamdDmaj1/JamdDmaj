@@ -28,6 +28,12 @@ test("barge-in ignores short noise and uncertain single syllables", () => {
 
 test("barge-in does not interrupt when the assistant itself is saying the same short word", () => {
   assert.equal(isLikelyBargeIn("yes", "Yes."), false);
-  assert.equal(isLikelyBargeIn("wait", "Wait for the confirmation."), false);
-  assert.equal(isLikelyBargeIn("wait", "Trade every market."), true);
+  assert.equal(isLikelyBargeIn("maybe", "Maybe it will work."), false);
+});
+
+test("explicit stop commands always interrupt even if the assistant uses the same word", () => {
+  assert.equal(isLikelyBargeIn("wait", "Wait for the confirmation."), true);
+  assert.equal(isLikelyBargeIn("stop", "The stop loss protects the position."), true);
+  assert.equal(isLikelyBargeIn("no", "No, that is not correct."), true);
+  assert.equal(isLikelyBargeIn("espera", "La espera puede ser larga."), true);
 });
