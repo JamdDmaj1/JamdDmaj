@@ -87,16 +87,27 @@ export default async function handler(request) {
     const userHash = await hashIdentifier(deviceId);
     stage = "provider";
     const wantsStream = input.stream !== false;
+    const voiceTurn = input.voice === true || messages.some((message) => {
+      if (typeof message?.content === "string") return message.content.includes("The user is speaking with you.");
+      if (Array.isArray(message?.content)) {
+        return message.content.some((part) => part?.type === "text" && String(part.text || "").includes("The user is speaking with you."));
+      }
+      return false;
+    });
     const providerPayload = {
       stream: wantsStream,
       max_tokens: clampNumber(input.max_tokens, 100, 1400, 800),
       temperature: clampNumber(input.temperature, 0, 1.2, 0.55),
       provider: { allow_fallbacks: true },
+      ...(voiceTurn ? { reasoning: { enabled: false } } : {}),
       user: `jamd-${userHash}`,
       messages
     };
     let upstream;
-    for (const candidate of [...new Set([model, "openrouter/free"])]) {
+    const candidates = [...new Set(voiceTurn
+      ? [model, "nvidia/nemotron-3.5-lightning:free", "openrouter/free"]
+      : [model, "openrouter/free"])];
+    for (const candidate of candidates) {
       const providerRequest = {
         method: "POST",
         headers: {
@@ -113,7 +124,10 @@ export default async function handler(request) {
         if (upstream.ok || ![400, 404, 429, 502, 503, 504].includes(upstream.status) || attempt === 1) break;
         await new Promise((resolve) => setTimeout(resolve, 600));
       }
-      if (upstream.ok || ![400, 404].includes(upstream.status)) break;
+      const retryCandidate = voiceTurn
+        ? [400, 404, 429, 502, 503, 504].includes(upstream.status)
+        : [400, 404].includes(upstream.status);
+      if (upstream.ok || !retryCandidate || candidate === candidates[candidates.length - 1]) break;
     }
 
     const headers = {
