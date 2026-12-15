@@ -5479,7 +5479,7 @@
       const MOBILE_OAUTH_URL = "jamddmaj://oauth";
       const MOBILE_GOOGLE_URL = "jamddmaj://google";
       const MOBILE_REWARDS_URL = "jamddmaj://rewards";
-      let APP_VERSION = "1.81.227";
+      let APP_VERSION = "1.81.228";
       const GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/JamdDmaj1/JamdDmaj/releases/latest";
       const DEFAULT_APK_URL = "https://github.com/JamdDmaj1/JamdDmaj/releases/latest/download/JamdDmaj-AI.apk";
       const BACKUP_API_URL = `${WEB_APP_URL}api/backup`;
@@ -6851,6 +6851,7 @@
       let bargeInRestartTimer = null;
       let bargeInFinalizeTimer = null;
       let activeAssistantSpeechText = "";
+      let voiceAckAudio = null;
       const activeVoiceStreams = new Set();
       let voiceConversationActive = Boolean(settings.autoSpeak);
       let shouldRestartVoice = voiceConversationActive;
@@ -10227,6 +10228,33 @@ function renderProServerHistory(history) {
         scheduleVoiceRestart(delay);
       }
 
+      function getVoiceAckAudio() {
+        if (!voiceAckAudio) {
+          voiceAckAudio = new Audio("lib/voice-ack.mp3");
+          voiceAckAudio.preload = "auto";
+          voiceAckAudio.volume = 0.92;
+        }
+        return voiceAckAudio;
+      }
+
+      function playVoiceAck() {
+        if (!voiceConversationActive || !settings.autoSpeak || settings.voiceName !== NEURAL_VOICE_ID) return;
+        try {
+          const audio = getVoiceAckAudio();
+          audio.pause();
+          audio.currentTime = 0;
+          audio.play().catch(() => {});
+        } catch {}
+      }
+
+      function stopVoiceAck() {
+        if (!voiceAckAudio) return;
+        try {
+          voiceAckAudio.pause();
+          voiceAckAudio.currentTime = 0;
+        } catch {}
+      }
+
       function setVoiceConversationEnabled(enabled, notify = true) {
         clearVoiceRestart();
         if (enabled && !voiceRecognition) {
@@ -10252,12 +10280,14 @@ function renderProServerHistory(history) {
         localStorage.setItem(STORAGE.settings, JSON.stringify(settings));
 
         if (voiceConversationActive) {
+          getVoiceAckAudio();
           updateVoiceStatus("ready");
           scheduleVoiceRestart(120);
         } else {
           voiceRecognitionStarting = false;
           speechSessionId += 1;
           cancelActiveVoiceStreams(false);
+          stopVoiceAck();
           stopNeuralSpeech();
           stopBargeInListening();
           activeAssistantSpeechText = "";
@@ -11284,7 +11314,25 @@ async function openAppUpdateDownload() {
           if (!isUsableAssistantContent(assistantMessage.content)) {
             voiceTurn?.cancel(true);
             voiceTurn = null;
-            assistantMessage.content = await retryEmptyChatResponse(apiMessages);
+            assistantMessage.content = "";
+            updateLastMessage(assistantMessage);
+            const retryVoice = settings.autoSpeak && voiceConversationActive && settings.voiceName === NEURAL_VOICE_ID;
+            assistantMessage.content = await retryEmptyChatResponse(apiMessages, retryVoice ? {
+              onAttemptStart: () => {
+                voiceTurn = createVoiceStream();
+              },
+              onToken: (token) => {
+                assistantMessage.content += token;
+                voiceTurn?.push(token);
+                updateLastMessage(assistantMessage);
+              },
+              onAttemptReset: () => {
+                voiceTurn?.cancel(true);
+                voiceTurn = null;
+                assistantMessage.content = "";
+                updateLastMessage(assistantMessage);
+              }
+            } : {});
             updateLastMessage(assistantMessage);
           }
           assistantMessage.streaming = false;
@@ -11350,7 +11398,7 @@ async function openAppUpdateDownload() {
         return [...new Set(fallbacks)];
       }
 
-      async function retryEmptyChatResponse(messages) {
+      async function retryEmptyChatResponse(messages, options = {}) {
         showToast(resolvedLanguage() === "es"
           ? "El primer modelo no respondió. Probando otro automáticamente..."
           : "The first model did not respond. Trying another automatically...");
@@ -11362,21 +11410,41 @@ async function openAppUpdateDownload() {
           }
         ];
         for (let attempt = 0; attempt < 2; attempt += 1) {
-          const response = await fetchChatCompletion({
-            model: "openrouter/free",
-            stream: false,
-            max_tokens: getResponseTokenLimit(),
-            temperature: getResponseTemperature(),
-            provider: { allow_fallbacks: true },
-            messages: retryMessages
-          }, activeController?.signal);
-          if (!response.ok) {
-            if (attempt === 1) throw new Error(await readApiError(response));
-            continue;
+          options.onAttemptStart?.();
+          try {
+            const response = await fetchChatCompletion({
+              model: "openrouter/free",
+              stream: true,
+              max_tokens: getResponseTokenLimit(),
+              temperature: getResponseTemperature(),
+              provider: { allow_fallbacks: true },
+              messages: retryMessages
+            }, activeController?.signal);
+            if (!response.ok) {
+              const error = new Error(await readApiError(response));
+              if (attempt === 1) throw error;
+              options.onAttemptReset?.();
+              continue;
+            }
+            if (!response.body) {
+              const error = new Error("This browser did not provide a response stream.");
+              if (attempt === 1) throw error;
+              options.onAttemptReset?.();
+              continue;
+            }
+            let content = "";
+            await consumeStream(response.body, (token) => {
+              content += token;
+              options.onToken?.(token);
+            });
+            content = cleanProviderOutput(content);
+            if (isUsableAssistantContent(content)) return content;
+            options.onAttemptReset?.();
+          } catch (error) {
+            if (error?.name === "AbortError") throw error;
+            if (attempt === 1) throw error;
+            options.onAttemptReset?.();
           }
-          const data = await response.json();
-          const content = cleanProviderOutput(extractAssistantText(data.choices?.[0]?.message));
-          if (isUsableAssistantContent(content)) return content;
         }
         throw new Error(resolvedLanguage() === "es"
           ? "Los modelos gratuitos no devolvieron texto. Inténtalo de nuevo o elige otro modelo en Ajustes."
@@ -11989,6 +12057,7 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
 
       function playNeuralAudioBlob(blob) {
         return new Promise((resolve, reject) => {
+          stopVoiceAck();
           const url = URL.createObjectURL(blob);
           const audio = new Audio(url);
           activeNeuralAudio = audio;
@@ -12253,6 +12322,7 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
       async function speak(value) {
         const spokenLocale = settings.language === "auto" ? (navigator.language || "en-US") : settings.language;
         cancelActiveVoiceStreams(true);
+        stopVoiceAck();
         activeAssistantSpeechText = normalizeSpeechText(value).slice(0, 3500);
         if (voiceConversationActive) startBargeInListening();
         if (settings.voiceName === NEURAL_VOICE_ID) {
@@ -12335,6 +12405,7 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
 
       async function speakWithNativeTts(nativeTts, value) {
         const sessionId = ++speechSessionId;
+        stopVoiceAck();
         await nativeTts.stop().catch(() => {});
         const clean = normalizeSpeechText(value).slice(0, 3500);
         const styles = {
@@ -12465,6 +12536,7 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
       function interruptSpokenReply() {
         speechSessionId += 1;
         cancelActiveVoiceStreams(false);
+        stopVoiceAck();
         try { activeController?.abort(); } catch {}
         stopNeuralSpeech();
         stopBargeInListening();
@@ -15553,6 +15625,7 @@ async function fetchCryptoComparePrices() {
           if (finalResult && voiceConversationActive && !voiceSubmitting && els.prompt.value.trim()) {
             voiceSubmitting = true;
             shouldRestartVoice = false;
+            playVoiceAck();
             updateVoiceStatus("thinking");
             try { voiceRecognition.stop(); } catch {}
             setTimeout(sendMessage, 120);
@@ -15689,6 +15762,7 @@ async function fetchCryptoComparePrices() {
         autoSizePrompt();
         voiceSubmitting = true;
         shouldRestartVoice = false;
+        playVoiceAck();
         updateVoiceStatus("thinking");
         const sendWhenReady = (attempt = 0) => {
           if (activeController) {
@@ -15704,6 +15778,7 @@ async function fetchCryptoComparePrices() {
         bargeInInterrupted = true;
         bargeInTranscript = text;
         cancelActiveVoiceStreams(false);
+        stopVoiceAck();
         try { activeController?.abort(); } catch {}
         speechSessionId += 1;
         stopNeuralSpeech();
@@ -16582,6 +16657,7 @@ if (tgResult) {
       applyLanguage();
       initTooltips();
       initVoiceInput();
+      if (voiceConversationActive) getVoiceAckAudio();
       document.getElementById("voicePreviewBtn")?.addEventListener("click", () => {
         speak(resolvedLanguage() === "es"
           ? "Hola. Soy JamdDmaj AI. Así suena mi voz real en este dispositivo."
@@ -16696,7 +16772,7 @@ if (tgResult) {
   <button class="rewards-app-back" id="rewardsAppBack" type="button">← Back to app</button>
 </section>
 <script type="module" src="fair-launch-ui.js?v=1.38.27"></script>
-  <script type="module" src="wallet-login-ui.js?v=1.81.227"></script>
+  <script type="module" src="wallet-login-ui.js?v=1.81.228"></script>
   <script type="module" src="web-trial-ui.js"></script>
   <script type="module" src="jamd-credit-ui.js"></script>
   <script type="module" src="first-visit-ui.js"></script>

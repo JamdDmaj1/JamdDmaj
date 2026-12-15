@@ -232,6 +232,7 @@ await cp(resolve(root, "lib", "fair-launch.js"), resolve(output, "lib", "fair-la
 await cp(resolve(root, "lib", "wallet-security.js"), resolve(output, "lib", "wallet-security.js"));
 await cp(resolve(root, 'lib', 'current-knowledge.js'), resolve(output, 'lib', 'current-knowledge.js'));
 await cp(resolve(root, 'lib', 'voice-barge-in.js'), resolve(output, 'lib', 'voice-barge-in.js'));
+await cp(resolve(root, 'lib', 'voice-ack.mp3'), resolve(output, 'lib', 'voice-ack.mp3'));
 await build({
   absWorkingDir: root,
   entryPoints: [resolve(root, "lib/native-voice-plugins.js")],
