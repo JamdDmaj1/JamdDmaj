@@ -5464,6 +5464,7 @@
 
   <div class="toast" id="toast" role="status"></div>
 
+  <script src="lib/voice-barge-in.js"></script>
   <script>
     (async () => {
       "use strict";
@@ -5477,7 +5478,7 @@
       const MOBILE_OAUTH_URL = "jamddmaj://oauth";
       const MOBILE_GOOGLE_URL = "jamddmaj://google";
       const MOBILE_REWARDS_URL = "jamddmaj://rewards";
-      let APP_VERSION = "1.81.223";
+      let APP_VERSION = "1.81.224";
       const GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/JamdDmaj1/JamdDmaj/releases/latest";
       const DEFAULT_APK_URL = "https://github.com/JamdDmaj1/JamdDmaj/releases/latest/download/JamdDmaj-AI.apk";
       const BACKUP_API_URL = `${WEB_APP_URL}api/backup`;
@@ -6839,6 +6840,16 @@
       let neuralVoicePlaying = false;
       let neuralSpeechAbort = null;
       let neuralSpeechResolve = null;
+      let nativeSpeechEngine = null;
+      let voiceBargeRecognition = null;
+      let bargeInRunning = false;
+      let bargeInStarting = false;
+      let bargeInDesired = false;
+      let bargeInInterrupted = false;
+      let bargeInTranscript = "";
+      let bargeInRestartTimer = null;
+      let bargeInFinalizeTimer = null;
+      let activeAssistantSpeechText = "";
       let voiceConversationActive = Boolean(settings.autoSpeak);
       let shouldRestartVoice = voiceConversationActive;
       let voiceRecognitionRunning = false;
@@ -10155,7 +10166,7 @@ function renderProServerHistory(history) {
               ready: "Voz activa. Preparando el microfono...",
               listening: "Escuchando. Habla con naturalidad.",
               thinking: "Te escuche. JamdDmaj AI esta pensando...",
-              speaking: "JamdDmaj AI esta hablando...",
+              speaking: "Ava esta hablando. Habla encima para interrumpir.",
               reconnecting: "Voz activa. Volviendo a escuchar...",
               error: "No se pudo usar el microfono.",
               unsupported: "Este navegador no admite conversaciones por voz."
@@ -10165,7 +10176,7 @@ function renderProServerHistory(history) {
               ready: "Voice is on. Preparing the microphone...",
               listening: "Listening. Speak naturally.",
               thinking: "I heard you. JamdDmaj AI is thinking...",
-              speaking: "JamdDmaj AI is speaking...",
+              speaking: "Ava is speaking. Speak over her to interrupt.",
               reconnecting: "Voice is on. Listening again...",
               error: "The microphone could not be used.",
               unsupported: "This browser does not support voice conversations."
@@ -10197,6 +10208,7 @@ function renderProServerHistory(history) {
       function scheduleVoiceRestart(delay = 550) {
         clearVoiceRestart();
         if (!voiceConversationActive || !shouldRestartVoice || voiceSubmitting) return;
+        if (bargeInDesired || bargeInRunning || bargeInStarting || bargeInInterrupted) return;
         if (neuralVoicePlaying || neuralSpeechAbort) return;
         if (activeController || window.speechSynthesis?.speaking) return;
         if (voiceState !== "ready") updateVoiceStatus("reconnecting");
@@ -10244,6 +10256,8 @@ function renderProServerHistory(history) {
           voiceRecognitionStarting = false;
           speechSessionId += 1;
           stopNeuralSpeech();
+          stopBargeInListening();
+          activeAssistantSpeechText = "";
           getNativePlugin("TextToSpeech")?.stop().catch(() => {});
           if ("speechSynthesis" in window) speechSynthesis.cancel();
           try { voiceRecognition?.abort(); } catch {}
@@ -11274,7 +11288,7 @@ async function openAppUpdateDownload() {
         } finally {
           activeController = null;
           setSending(false);
-          if (voiceConversationActive && voiceState !== "speaking") {
+          if (voiceConversationActive && voiceState !== "speaking" && !bargeInDesired && !bargeInRunning && !bargeInInterrupted) {
             voiceSubmitting = false;
             shouldRestartVoice = true;
             scheduleVoiceRestart(650);
@@ -12006,9 +12020,7 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
             await playNeuralAudioBlob(blob);
           }
           if (sessionId !== speechSessionId) return true;
-          voiceSubmitting = false;
-          shouldRestartVoice = voiceConversationActive;
-          if (voiceConversationActive) scheduleVoiceRestart(350);
+          finishVoicePlayback();
           return true;
         } catch (error) {
           if (sessionId !== speechSessionId) return true;
@@ -12020,6 +12032,8 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
 
       async function speak(value) {
         const spokenLocale = settings.language === "auto" ? (navigator.language || "en-US") : settings.language;
+        activeAssistantSpeechText = normalizeSpeechText(value).slice(0, 3500);
+        if (voiceConversationActive) startBargeInListening();
         if (settings.voiceName === NEURAL_VOICE_ID) {
           const played = await speakWithNeural(value, spokenLocale);
           if (played) return;
@@ -12038,6 +12052,8 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
           }
         }
         if (!("speechSynthesis" in window)) {
+          stopBargeInListening();
+          activeAssistantSpeechText = "";
           voiceSubmitting = false;
           shouldRestartVoice = true;
           scheduleVoiceRestart(500);
@@ -12059,9 +12075,7 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
 
         const finish = (delay = 450) => {
           if (sessionId !== speechSessionId) return;
-          voiceSubmitting = false;
-          shouldRestartVoice = voiceConversationActive;
-          if (voiceConversationActive) scheduleVoiceRestart(delay);
+          finishVoicePlayback();
         };
 
         const speakNext = () => {
@@ -12082,8 +12096,8 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
             updateVoiceStatus(
               "speaking",
               resolvedLanguage() === "es"
-                ? "JamdDmaj AI está hablando. Toca el micrófono para interrumpir."
-                : "JamdDmaj AI is speaking. Tap the microphone to interrupt."
+                ? "Ava está hablando. Habla encima para interrumpir."
+                : "Ava is speaking. Speak over her to interrupt."
             );
           };
           utterance.onend = () => {
@@ -12115,27 +12129,30 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
         updateVoiceStatus(
           "speaking",
           resolvedLanguage() === "es"
-            ? "JamdDmaj AI está hablando. Toca el micrófono para interrumpir."
-            : "JamdDmaj AI is speaking. Tap the microphone to interrupt."
+            ? "Ava está hablando. Habla encima para interrumpir."
+            : "Ava is speaking. Speak over her to interrupt."
         );
         for (const chunk of splitSpeechChunks(clean)) {
           if (sessionId !== speechSessionId) return;
           const expressive = getExpressiveSpeechStyle(chunk, baseStyle);
-          await nativeTts.speak({
-            text: chunk,
-            lang: language,
-            rate: expressive.rate,
-            pitch: expressive.pitch,
-            volume: 1,
-      ...(nativeVoice >= 0 ? { voice: nativeVoice } : {}),
-            category: "playback",
-            queueStrategy: 0
-          });
+          try {
+            await nativeTts.speak({
+              text: chunk,
+              lang: language,
+              rate: expressive.rate,
+              pitch: expressive.pitch,
+              volume: 1,
+              ...(nativeVoice >= 0 ? { voice: nativeVoice } : {}),
+              category: "playback",
+              queueStrategy: 0
+            });
+          } catch (error) {
+            if (sessionId !== speechSessionId) return;
+            throw error;
+          }
         }
         if (sessionId !== speechSessionId) return;
-        voiceSubmitting = false;
-        shouldRestartVoice = voiceConversationActive;
-        if (voiceConversationActive) scheduleVoiceRestart(350);
+        finishVoicePlayback();
       }
 
       async function getNativeSpeechLanguage(nativeTts) {
@@ -12227,6 +12244,8 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
       function interruptSpokenReply() {
         speechSessionId += 1;
         stopNeuralSpeech();
+        stopBargeInListening();
+        activeAssistantSpeechText = "";
         getNativePlugin("TextToSpeech")?.stop().catch(() => {});
         if ("speechSynthesis" in window) speechSynthesis.cancel();
         voiceSubmitting = false;
@@ -15118,6 +15137,7 @@ async function fetchCryptoComparePrices() {
 
       function initVoiceInput() {
         const nativeSpeech = isNativeApp() ? getNativePlugin("SpeechRecognition") : null;
+        nativeSpeechEngine = nativeSpeech;
         let VoiceRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (nativeSpeech) {
           VoiceRecognition = class {
@@ -15181,6 +15201,87 @@ async function fetchCryptoComparePrices() {
             }
           };
         }
+        if (nativeSpeech) {
+          nativeSpeech.addListener("partialResults", (data) => {
+            if (!bargeInRunning || !bargeInDesired) return;
+            const transcript = String(data?.matches?.[0] || "").trim();
+            if (transcript) handleBargeInTranscript(transcript, false);
+          }).catch(() => {});
+          nativeSpeech.addListener("listeningState", (data) => {
+            if (data?.status !== "stopped" || !bargeInDesired) return;
+            bargeInRunning = false;
+            if (bargeInInterrupted) {
+              scheduleBargeInFinalize(280);
+              return;
+            }
+            if (voiceConversationActive && activeAssistantSpeechText) {
+              clearBargeInRestart();
+              bargeInRestartTimer = setTimeout(() => {
+                bargeInRestartTimer = null;
+                startBargeInListening();
+              }, 320);
+            }
+          }).catch(() => {});
+        } else {
+          const BargeRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+          if (BargeRecognition) {
+            voiceBargeRecognition = new BargeRecognition();
+            voiceBargeRecognition.continuous = true;
+            voiceBargeRecognition.interimResults = true;
+            voiceBargeRecognition.lang = speechRequestLanguage();
+            voiceBargeRecognition.onstart = () => {
+              if (!bargeInDesired) {
+                try { voiceBargeRecognition.abort(); } catch {}
+                return;
+              }
+              clearBargeInRestart();
+              bargeInStarting = false;
+              bargeInRunning = true;
+            };
+            voiceBargeRecognition.onresult = (event) => {
+              if (!bargeInDesired) return;
+              let transcript = "";
+              let finalResult = false;
+              const first = Number.isInteger(event.resultIndex) ? event.resultIndex : 0;
+              for (let index = first; index < event.results.length; index += 1) {
+                transcript += `${transcript ? " " : ""}${event.results[index][0]?.transcript || ""}`;
+                finalResult ||= Boolean(event.results[index].isFinal);
+              }
+              if (transcript.trim()) handleBargeInTranscript(transcript.trim(), finalResult);
+            };
+            voiceBargeRecognition.onerror = (event) => {
+              bargeInStarting = false;
+              if (event.error === "aborted") return;
+              if (["not-allowed", "service-not-allowed", "audio-capture"].includes(event.error)) {
+                bargeInDesired = false;
+                bargeInRunning = false;
+                return;
+              }
+              if (!bargeInDesired) return;
+              clearBargeInRestart();
+              bargeInRestartTimer = setTimeout(() => {
+                bargeInRestartTimer = null;
+                startBargeInListening();
+              }, 350);
+            };
+            voiceBargeRecognition.onend = () => {
+              bargeInRunning = false;
+              bargeInStarting = false;
+              if (!bargeInDesired) return;
+              if (bargeInInterrupted) {
+                scheduleBargeInFinalize(280);
+                return;
+              }
+              if (voiceConversationActive && (voiceState === "speaking" || activeAssistantSpeechText)) {
+                clearBargeInRestart();
+                bargeInRestartTimer = setTimeout(() => {
+                  bargeInRestartTimer = null;
+                  startBargeInListening();
+                }, 320);
+              }
+            };
+          }
+        }
         const voiceButton = document.createElement("button");
         voiceButton.type = "button";
         voiceButton.className = "icon-btn voice-conversation-btn";
@@ -15216,6 +15317,7 @@ async function fetchCryptoComparePrices() {
           updateVoiceStatus("listening");
         };
         voiceRecognition.onresult = (event) => {
+          if (bargeInDesired) return;
           let transcript = "";
           let finalResult = false;
           for (let index = 0; index < event.results.length; index += 1) {
@@ -15239,6 +15341,7 @@ async function fetchCryptoComparePrices() {
           voiceRecognitionRunning = false;
           voiceRecognitionStarting = false;
           voiceButton.classList.remove("listening");
+          if (bargeInDesired) return;
           if (!voiceConversationActive || voiceSubmitting || activeController || window.speechSynthesis?.speaking) return;
           if (shouldRestartVoice) scheduleVoiceRestart(Math.min(1800, 500 + voiceNoSpeechCount * 300));
         };
@@ -15304,8 +15407,201 @@ async function fetchCryptoComparePrices() {
         }
       }
 
+      function clearBargeInRestart() {
+        if (!bargeInRestartTimer) return;
+        clearTimeout(bargeInRestartTimer);
+        bargeInRestartTimer = null;
+      }
+
+      function clearBargeInFinalize() {
+        if (!bargeInFinalizeTimer) return;
+        clearTimeout(bargeInFinalizeTimer);
+        bargeInFinalizeTimer = null;
+      }
+
+      function speechRequestLanguage() {
+        return settings.language === "auto" ? (navigator.language || "en-US") : settings.language;
+      }
+
+      function stopBargeInListening(reset = true) {
+        bargeInDesired = false;
+        clearBargeInRestart();
+        clearBargeInFinalize();
+        if (voiceBargeRecognition) {
+          try { voiceBargeRecognition.abort(); } catch {}
+        }
+        if (nativeSpeechEngine) {
+          try { nativeSpeechEngine.stop().catch(() => {}); } catch {}
+        }
+        bargeInRunning = false;
+        bargeInStarting = false;
+        if (reset) {
+          bargeInInterrupted = false;
+          bargeInTranscript = "";
+        }
+      }
+
+      function scheduleBargeInFinalize(delay = 1200) {
+        clearBargeInFinalize();
+        bargeInFinalizeTimer = setTimeout(() => {
+          bargeInFinalizeTimer = null;
+          if (bargeInInterrupted && bargeInTranscript.trim()) finalizeBargeInTranscript();
+        }, delay);
+      }
+
+      function finalizeBargeInTranscript() {
+        clearBargeInRestart();
+        clearBargeInFinalize();
+        const text = bargeInTranscript.trim();
+        activeAssistantSpeechText = "";
+        stopBargeInListening();
+        if (!text) {
+          if (voiceConversationActive) {
+            updateVoiceStatus("ready");
+            scheduleVoiceRestart(250);
+          }
+          return;
+        }
+        els.prompt.value = text;
+        autoSizePrompt();
+        voiceSubmitting = true;
+        shouldRestartVoice = false;
+        updateVoiceStatus("thinking");
+        const sendWhenReady = (attempt = 0) => {
+          if (activeController) {
+            if (attempt < 30) setTimeout(() => sendWhenReady(attempt + 1), 80);
+            return;
+          }
+          sendMessage();
+        };
+        setTimeout(() => sendWhenReady(0), 120);
+      }
+
+      function beginBargeInInterruption(text, finalResult = false) {
+        bargeInInterrupted = true;
+        bargeInTranscript = text;
+        speechSessionId += 1;
+        stopNeuralSpeech();
+        getNativePlugin("TextToSpeech")?.stop().catch(() => {});
+        if ("speechSynthesis" in window) speechSynthesis.cancel();
+        activeAssistantSpeechText = "";
+        voiceSubmitting = false;
+        shouldRestartVoice = false;
+        updateVoiceStatus("listening", resolvedLanguage() === "es"
+          ? "Te escucho. Continúa."
+          : "I'm listening. Go ahead.");
+        els.prompt.value = text;
+        autoSizePrompt();
+        try { navigator.vibrate?.(18); } catch {}
+        if (finalResult) finalizeBargeInTranscript();
+        else scheduleBargeInFinalize(1200);
+      }
+
+      function handleBargeInTranscript(text, finalResult = false) {
+        const clean = String(text || "").replace(/\s+/g, " ").trim();
+        if (!clean) return;
+        if (bargeInInterrupted) {
+          bargeInTranscript = clean;
+          els.prompt.value = clean;
+          autoSizePrompt();
+          if (finalResult) {
+            clearBargeInFinalize();
+            finalizeBargeInTranscript();
+          } else {
+            scheduleBargeInFinalize(1200);
+          }
+          return;
+        }
+        if (!voiceConversationActive || !activeAssistantSpeechText) return;
+        const model = window.JamdBargeInModel;
+        const likely = model?.isLikelyBargeIn
+          ? model.isLikelyBargeIn(clean, activeAssistantSpeechText)
+          : false;
+        if (!likely) return;
+        beginBargeInInterruption(clean, finalResult);
+      }
+
+      function startBargeInListening() {
+        if (!voiceConversationActive || bargeInRunning || bargeInStarting) return;
+        if (!nativeSpeechEngine && !voiceBargeRecognition) return;
+        clearBargeInRestart();
+        clearVoiceRestart();
+        bargeInDesired = true;
+        bargeInInterrupted = false;
+        bargeInTranscript = "";
+        if (voiceRecognitionRunning || voiceRecognitionStarting) {
+          try { voiceRecognition?.abort(); } catch {}
+          voiceRecognitionRunning = false;
+          voiceRecognitionStarting = false;
+          bargeInRestartTimer = setTimeout(() => {
+            bargeInRestartTimer = null;
+            startBargeInListening();
+          }, 180);
+          return;
+        }
+        if (nativeSpeechEngine) {
+          void startNativeBargeIn();
+          return;
+        }
+        bargeInStarting = true;
+        try {
+          voiceBargeRecognition.lang = speechRequestLanguage();
+          voiceBargeRecognition.start();
+          bargeInRestartTimer = setTimeout(() => {
+            if (!bargeInStarting || !bargeInDesired) return;
+            bargeInStarting = false;
+            bargeInRestartTimer = null;
+            try { voiceBargeRecognition.abort(); } catch {}
+            startBargeInListening();
+          }, 2500);
+        } catch {
+          bargeInStarting = false;
+          bargeInDesired = false;
+        }
+      }
+
+      async function startNativeBargeIn() {
+        if (!nativeSpeechEngine || !bargeInDesired || bargeInRunning || bargeInStarting) return;
+        bargeInStarting = true;
+        try {
+          const availability = await nativeSpeechEngine.available();
+          if (!availability.available) throw new Error("audio-capture");
+          let permission = await nativeSpeechEngine.checkPermissions();
+          if (permission.speechRecognition !== "granted") {
+            permission = await nativeSpeechEngine.requestPermissions();
+          }
+          if (permission.speechRecognition !== "granted") throw new Error("not-allowed");
+          if (!bargeInDesired) return;
+          await nativeSpeechEngine.start({
+            language: speechRequestLanguage(),
+            maxResults: 1,
+            partialResults: true,
+            popup: false
+          });
+          bargeInRunning = true;
+        } catch {
+          bargeInDesired = false;
+          bargeInRunning = false;
+        } finally {
+          bargeInStarting = false;
+        }
+      }
+
+      function finishVoicePlayback() {
+        clearBargeInRestart();
+        clearBargeInFinalize();
+        activeAssistantSpeechText = "";
+        stopBargeInListening();
+        voiceSubmitting = false;
+        shouldRestartVoice = voiceConversationActive;
+        if (!voiceConversationActive) return;
+        updateVoiceStatus("ready");
+        scheduleVoiceRestart(250);
+      }
+
       function startVoiceListening() {
         if (!voiceRecognition || !voiceConversationActive || activeController || voiceSubmitting) return;
+        if (bargeInDesired || bargeInRunning || bargeInStarting || bargeInInterrupted) return;
         if (voiceRecognitionRunning || voiceRecognitionStarting || window.speechSynthesis?.speaking) return;
         if (document.hidden) {
           scheduleVoiceRestart(1200);
@@ -16175,7 +16471,7 @@ if (tgResult) {
   <button class="rewards-app-back" id="rewardsAppBack" type="button">← Back to app</button>
 </section>
 <script type="module" src="fair-launch-ui.js?v=1.38.27"></script>
-  <script type="module" src="wallet-login-ui.js?v=1.81.223"></script>
+  <script type="module" src="wallet-login-ui.js?v=1.81.224"></script>
   <script type="module" src="web-trial-ui.js"></script>
   <script type="module" src="jamd-credit-ui.js"></script>
   <script type="module" src="first-visit-ui.js"></script>
