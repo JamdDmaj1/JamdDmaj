@@ -11,5 +11,8 @@
   },
   "server": {
     "androidScheme": "https"
+  },
+  "android": {
+    "webContentsDebuggingEnabled": true
   }
 }
