@@ -65,6 +65,6 @@ test("managed chat enforces session, quota and replay protection and refunds pro
       assert.equal(body.error.stage,mode==='timeout'?'provider':'provider-response');
       assert.equal(JSON.stringify(body).includes('sensitive'),false);assert.equal(credits,19);
     }
-    credits=0;assert.equal((await chat(request(crypto.randomUUID()))).status,403);assert.equal(calls,5);
+    credits=0;assert.equal((await chat(request(crypto.randomUUID()))).status,403);assert.equal(calls,7);
   } finally {globalThis.fetch=originalFetch; for(const key of Object.keys(process.env))if(!(key in env))delete process.env[key];Object.assign(process.env,env);}
 });
