@@ -94,12 +94,13 @@ export default async function handler(request) {
       }
       return false;
     });
+    const freeModelTurn = model === "openrouter/free" || model.endsWith(":free");
     const providerPayload = {
       stream: wantsStream,
       max_tokens: clampNumber(input.max_tokens, 100, 1400, 800),
       temperature: clampNumber(input.temperature, 0, 1.2, 0.55),
       provider: { allow_fallbacks: true },
-      ...(voiceTurn ? { reasoning: { enabled: false } } : {}),
+      ...(voiceTurn || freeModelTurn ? { reasoning: { enabled: false } } : {}),
       user: `jamd-${userHash}`,
       messages
     };
