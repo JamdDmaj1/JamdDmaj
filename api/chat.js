@@ -14,6 +14,7 @@ export const config = { runtime: "edge" };
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 const MAX_BODY_BYTES = 4_000_000;
 const MAX_MESSAGES = 20;
+const FIRST_CONTENT_TIMEOUT_MS = 5000;
 
 export default async function handler(request) {
   if (request.method === "OPTIONS") {
@@ -95,8 +96,11 @@ export default async function handler(request) {
       return false;
     });
     const freeModelTurn = model === "openrouter/free" || model.endsWith(":free");
-    const fastFreeModel = "nvidia/nemotron-3.5-lightning:free";
-    const primaryModel = freeModelTurn ? fastFreeModel : model;
+    const freeModelCandidates = [
+      "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "openrouter/free",
+      "nvidia/nemotron-3.5-lightning:free"
+    ];
     const providerPayload = {
       stream: wantsStream,
       max_tokens: clampNumber(input.max_tokens, 100, 1400, 800),
@@ -106,62 +110,84 @@ export default async function handler(request) {
       user: `jamd-${userHash}`,
       messages
     };
-    let upstream;
     const candidates = [...new Set(freeModelTurn
-      ? [primaryModel, "openrouter/free"]
+      ? freeModelCandidates
       : voiceTurn
-        ? [model, fastFreeModel, "openrouter/free"]
+        ? [model, ...freeModelCandidates]
         : [model, "openrouter/free"])];
-    for (const candidate of candidates) {
-      const providerRequest = {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${process.env.OPENROUTER_API_KEY}`,
-          "Content-Type": "application/json",
-          "HTTP-Referer": "https://www.jamddmaj.com/",
-          "X-OpenRouter-Title": "JamdDmaj AI"
-        },
-        body: JSON.stringify({ ...providerPayload, model: candidate }),
-        signal: AbortSignal.timeout(60000)
-      };
-      for (let attempt = 0; attempt < 2; attempt += 1) {
-        upstream = await fetch(OPENROUTER_URL, providerRequest);
-        if (upstream.ok || ![400, 404, 429, 502, 503, 504].includes(upstream.status) || attempt === 1) break;
-        await new Promise((resolve) => setTimeout(resolve, 600));
-      }
-      const retryCandidate = voiceTurn || freeModelTurn
-        ? [400, 404, 429, 502, 503, 504].includes(upstream.status)
-        : [400, 404].includes(upstream.status);
-      if (upstream.ok || !retryCandidate || candidate === candidates[candidates.length - 1]) break;
-    }
-
     const headers = {
       ...corsHeaders(request),
       "Cache-Control": "no-store",
       "X-JamdDmaj-Remaining": String(usage.remaining)
     };
-    const contentType = upstream.headers.get("content-type");
-    if (contentType) headers["Content-Type"] = contentType;
-    if (!upstream.ok) {
+    let selected = null;
+    let lastUpstreamStatus = 0;
+    for (const candidate of candidates) {
+      stage = "provider";
+      const controller = new AbortController();
+      const requestTimer = setTimeout(() => controller.abort(), FIRST_CONTENT_TIMEOUT_MS);
+      const candidateStartedAt = Date.now();
+      try {
+        const upstream = await fetch(OPENROUTER_URL, {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${process.env.OPENROUTER_API_KEY}`,
+            "Content-Type": "application/json",
+            "HTTP-Referer": "https://www.jamddmaj.com/",
+            "X-OpenRouter-Title": "JamdDmaj AI"
+          },
+          body: JSON.stringify({ ...providerPayload, model: candidate }),
+          signal: controller.signal
+        });
+        if (!upstream.ok) {
+          lastUpstreamStatus = upstream.status;
+          try { await upstream.body?.cancel(); } catch {}
+          continue;
+        }
+        stage = "provider-response";
+        if (wantsStream) {
+          if (!upstream.body) {
+            try { await upstream.body?.cancel(); } catch {}
+            continue;
+          }
+          const remaining = Math.max(1000, FIRST_CONTENT_TIMEOUT_MS - (Date.now() - candidateStartedAt));
+          const peeked = await peekFirstStreamContent(upstream.body, remaining);
+          if (!peeked) {
+            controller.abort();
+            continue;
+          }
+          selected = { upstream, reader: peeked.reader, chunks: peeked.chunks };
+          break;
+        }
+        const completed = await upstream.json();
+        const content = completed?.choices?.[0]?.message?.content;
+        if (completed?.error || typeof content !== "string" || !content.trim()) continue;
+        selected = { upstream, completed };
+        break;
+      } catch {
+        continue;
+      } finally {
+        clearTimeout(requestTimer);
+      }
+    }
+
+    if (!selected) {
+      if (!lastUpstreamStatus) throw new Error("trial-empty-response");
       await refundReservedCredit(creditSource,trialAccount,trialRequest);
       reserved = false;
-      let message = `El proveedor de IA respondió con error ${upstream.status}.`;
-      try {
-        const data = await upstream.json();
-        message = data.error?.message || message;
-      } catch {}
-      return jsonResponse(request, { error: { code: "trial-upstream" } }, upstream.status, headers);
+      return jsonResponse(request, { error: { code: "trial-upstream" } }, lastUpstreamStatus, headers);
     }
+    const upstream = selected.upstream;
     if (wantsStream) {
-      if (!upstream.body) throw new Error("trial-empty-response");
       reserved = false;
       headers["Content-Type"] = "text/event-stream";
-      return new Response(upstream.body, { status: upstream.status, headers });
+      return new Response(replayBufferedStream(selected.reader, selected.chunks), {
+        status: upstream.status,
+        headers
+      });
     }
-    stage = "provider-response";
-    const completed = await upstream.json();
+    const completed = selected.completed;
     const content = completed.choices?.[0]?.message?.content;
-    if (completed.error || typeof content !== "string" || !content.trim()) throw new Error("trial-empty-response");
     reserved = false;
     headers["Content-Type"] = input.stream !== false ? "text/event-stream" : "application/json";
     const responseBody = input.stream !== false
@@ -185,6 +211,76 @@ export default async function handler(request) {
       : "El acceso automático no está disponible temporalmente.";
     return jsonResponse(request, { error: { code: status === 401 ? "trial-login" : providerFailure ? "trial-provider-unavailable" : "trial-unavailable", stage: status >= 500 ? stage : undefined } }, status);
   }
+}
+
+
+async function peekFirstStreamContent(stream, timeoutMs) {
+  const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  const chunks = [];
+  let buffer = "";
+  let found = false;
+  const deadline = Date.now() + timeoutMs;
+  try {
+    while (!found) {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) break;
+      let timerId;
+      let result;
+      try {
+        result = await Promise.race([
+          reader.read(),
+          new Promise((resolve) => {
+            timerId = setTimeout(() => resolve({ timeout: true }), remaining);
+          })
+        ]);
+      } finally {
+        clearTimeout(timerId);
+      }
+      if (result?.timeout || result?.done) break;
+      chunks.push(result.value);
+      buffer += decoder.decode(result.value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() || "";
+      for (const line of lines) {
+        if (!line.startsWith("data:")) continue;
+        const payload = line.slice(5).trim();
+        if (!payload || payload === "[DONE]") continue;
+        let data;
+        try { data = JSON.parse(payload); } catch { continue; }
+        const delta = data.choices?.[0]?.delta?.content;
+        if (typeof delta === "string" && delta.trim()) {
+          found = true;
+          break;
+        }
+      }
+    }
+  } catch {}
+  if (!found) {
+    try { await reader.cancel(); } catch {}
+    return null;
+  }
+  return { reader, chunks };
+}
+
+function replayBufferedStream(reader, chunks) {
+  return new ReadableStream({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(chunk);
+    },
+    async pull(controller) {
+      try {
+        const { done, value } = await reader.read();
+        if (done) controller.close();
+        else controller.enqueue(value);
+      } catch (error) {
+        controller.error(error);
+      }
+    },
+    cancel(reason) {
+      try { return reader.cancel(reason); } catch {}
+    }
+  });
 }
 
 function refundReservedCredit(source,account,request) {
