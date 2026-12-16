@@ -5479,7 +5479,7 @@
       const MOBILE_OAUTH_URL = "jamddmaj://oauth";
       const MOBILE_GOOGLE_URL = "jamddmaj://google";
       const MOBILE_REWARDS_URL = "jamddmaj://rewards";
-      let APP_VERSION = "1.81.236";
+      let APP_VERSION = "1.81.237";
       const GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/JamdDmaj1/JamdDmaj/releases/latest";
       const DEFAULT_APK_URL = "https://github.com/JamdDmaj1/JamdDmaj/releases/latest/download/JamdDmaj-AI.apk";
       const BACKUP_API_URL = `${WEB_APP_URL}api/backup`;
@@ -12340,6 +12340,7 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
       function createVoiceStream() {
         const state = {
           queue: [],
+          audioQueue: [],
           buffer: "",
           fullText: "",
           llmDone: false,
@@ -12361,12 +12362,14 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
             if (state.started) activeAssistantSpeechText = state.fullText;
             drainVoiceStreamBuffer(state, false);
             ensureVoiceStreamWorker(state);
+            ensureVoiceStreamPrefetch(state);
           },
           finish() {
             if (state.cancelled) return;
             state.llmDone = true;
             drainVoiceStreamBuffer(state, true);
             ensureVoiceStreamWorker(state);
+            ensureVoiceStreamPrefetch(state);
           },
           cancel(stopAudio = false) {
             cancelVoiceStream(state, stopAudio);
@@ -12384,6 +12387,16 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
           state.workerRunning = false;
           activeVoiceStreams.delete(state);
         });
+      }
+
+      function ensureVoiceStreamPrefetch(state) {
+        if (state.cancelled || !state.started) return;
+        while (state.audioQueue.length < 3 && state.queue.length) {
+          const text = state.queue.shift();
+          const promise = fetchNeuralAudioBlob(text, state.sessionId, speechRequestLanguage());
+          promise.catch(() => {});
+          state.audioQueue.push({ text, promise });
+        }
       }
 
       async function fetchNeuralAudioBlob(text, sessionId, spokenLocale) {
@@ -12431,15 +12444,14 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
       }
 
       async function runVoiceStream(state) {
-        let pending = null;
         try {
           while (!state.cancelled) {
-            if (!state.queue.length) {
-              if (state.llmDone) break;
-              await new Promise((resolve) => setTimeout(resolve, 35));
-              continue;
-            }
             if (!state.started) {
+              if (!state.queue.length) {
+                if (state.llmDone) break;
+                await new Promise((resolve) => setTimeout(resolve, 35));
+                continue;
+              }
               state.started = true;
               state.sessionId = ++speechSessionId;
               stopNeuralSpeech();
@@ -12455,34 +12467,26 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
               state.cancelled = true;
               break;
             }
-            const segment = state.queue.shift();
+            ensureVoiceStreamPrefetch(state);
+            if (!state.audioQueue.length) {
+              if (state.llmDone && !state.queue.length) break;
+              await new Promise((resolve) => setTimeout(resolve, 35));
+              continue;
+            }
             activeAssistantSpeechText = state.fullText;
-            let chunkPromise;
-            if (pending && pending.text === segment) {
-              chunkPromise = pending.promise;
-              pending = null;
-            } else {
-              chunkPromise = fetchNeuralAudioBlob(segment, state.sessionId, speechRequestLanguage());
-            }
-            if (!pending && state.queue.length) {
-              const nextText = state.queue[0];
-              const nextPromise = fetchNeuralAudioBlob(nextText, state.sessionId, speechRequestLanguage());
-              nextPromise.catch(() => {});
-              pending = { text: nextText, promise: nextPromise };
-            }
-            const blob = await chunkPromise;
+            const next = state.audioQueue.shift();
+            const blob = await next.promise;
             if (state.cancelled || state.sessionId !== speechSessionId) {
               state.cancelled = true;
               break;
             }
-            await playNeuralAudioBlob(blob, segment);
+            await playNeuralAudioBlob(blob, next.text);
             if (state.cancelled || state.sessionId !== speechSessionId) {
               state.cancelled = true;
               break;
             }
             state.playedAny = true;
           }
-          if (pending) pending.promise.catch(() => {});
           if (state.cancelled) return;
           if (state.started) {
             finishVoicePlayback();
@@ -12495,11 +12499,11 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
             }
           }
         } catch {
-          if (pending) pending.promise.catch(() => {});
           if (state.cancelled) return;
           state.failed = true;
           state.cancelled = true;
           state.queue.length = 0;
+          state.audioQueue.length = 0;
           if (state.sessionId === speechSessionId) {
             stopNeuralSpeech();
             stopBargeInListening();
@@ -12518,6 +12522,7 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
         if (!state || state.cancelled) return;
         state.cancelled = true;
         state.queue.length = 0;
+        state.audioQueue.length = 0;
         if (stopAudio) {
           speechSessionId += 1;
           stopNeuralSpeech();
@@ -16128,9 +16133,15 @@ async function fetchCryptoComparePrices() {
           return;
         }
         if (!voiceConversationActive || !activeAssistantSpeechText) return;
+        if (classifyBargeInControl(clean) !== "other") {
+          beginBargeInInterruption(clean, finalResult);
+          return;
+        }
         const model = window.JamdBargeInModel;
+        const recentSpoken = normalizeSpeechText(activeSpeechSpokenPrefix || "").split(" ").slice(-18).join(" ");
+        const echoContext = joinSpeechText(recentSpoken, activeSpeechCurrentSegment || "") || activeAssistantSpeechText;
         const likely = model?.isLikelyBargeIn
-          ? model.isLikelyBargeIn(clean, activeAssistantSpeechText)
+          ? model.isLikelyBargeIn(clean, echoContext)
           : false;
         if (!likely) return;
         beginBargeInInterruption(clean, finalResult);
@@ -17100,7 +17111,7 @@ if (tgResult) {
   <button class="rewards-app-back" id="rewardsAppBack" type="button">← Back to app</button>
 </section>
 <script type="module" src="fair-launch-ui.js?v=1.38.27"></script>
-  <script type="module" src="wallet-login-ui.js?v=1.81.236"></script>
+  <script type="module" src="wallet-login-ui.js?v=1.81.237"></script>
   <script type="module" src="web-trial-ui.js"></script>
   <script type="module" src="jamd-credit-ui.js"></script>
   <script type="module" src="first-visit-ui.js"></script>

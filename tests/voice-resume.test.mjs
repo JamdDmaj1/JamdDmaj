@@ -57,3 +57,9 @@ test("native barge-in accepts final results after the end-of-speech state", () =
   assert.match(html, /handleBargeInTranscript\(transcript, bargeInSessionEnded\)/);
   assert.match(html, /bargeInRunning = true;[\s\S]*?bargeInSessionEnded = false;/);
 });
+
+test("explicit pause and resume phrases bypass echo heuristics, and echo checks use what was actually spoken", () => {
+  assert.match(html, /if \(classifyBargeInControl\(clean\) !== "other"\) \{[\s\S]*?beginBargeInInterruption\(clean, finalResult\);/);
+  assert.match(html, /const recentSpoken = normalizeSpeechText\(activeSpeechSpokenPrefix \|\| ""\)\.split\(" "\)\.slice\(-18\)\.join\(" "\);/);
+  assert.match(html, /model\.isLikelyBargeIn\(clean, echoContext\)/);
+});

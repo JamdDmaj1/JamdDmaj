@@ -101,13 +101,8 @@ export default async function handler(request) {
       "openrouter/free",
       "nvidia/nemotron-3.5-lightning:free"
     ];
-    const voiceFreeModelCandidates = [
-      "openrouter/free",
-      "nvidia/nemotron-3.5-lightning:free",
-      "nvidia/nemotron-3-ultra-550b-a55b:free"
-    ];
     if (voiceTurn) {
-      messages[0].content += " Live voice conversation: the user is speaking with you. When natural, begin with a very short sentence of at most six words that fits your answer, then give the useful answer in short conversational sentences. Avoid long preambles.";
+      messages[0].content += " Live voice conversation: the user is speaking with you. Answer naturally in short conversational sentences. Start directly with the useful answer and avoid a preamble.";
     }
     const providerPayload = {
       stream: wantsStream,
@@ -118,10 +113,10 @@ export default async function handler(request) {
       user: `jamd-${userHash}`,
       messages
     };
-    const candidates = [...new Set(voiceTurn
-      ? (freeModelTurn ? voiceFreeModelCandidates : [model, ...voiceFreeModelCandidates])
-      : freeModelTurn
-        ? freeModelCandidates
+    const candidates = [...new Set(freeModelTurn
+      ? freeModelCandidates
+      : voiceTurn
+        ? [model, ...freeModelCandidates]
         : [model, "openrouter/free"])];
     const headers = {
       ...corsHeaders(request),
