@@ -95,6 +95,8 @@ export default async function handler(request) {
       return false;
     });
     const freeModelTurn = model === "openrouter/free" || model.endsWith(":free");
+    const fastFreeModel = "nvidia/nemotron-3.5-lightning:free";
+    const primaryModel = freeModelTurn ? fastFreeModel : model;
     const providerPayload = {
       stream: wantsStream,
       max_tokens: clampNumber(input.max_tokens, 100, 1400, 800),
@@ -105,9 +107,11 @@ export default async function handler(request) {
       messages
     };
     let upstream;
-    const candidates = [...new Set(voiceTurn
-      ? [model, "nvidia/nemotron-3.5-lightning:free", "openrouter/free"]
-      : [model, "openrouter/free"])];
+    const candidates = [...new Set(freeModelTurn
+      ? [primaryModel, "openrouter/free"]
+      : voiceTurn
+        ? [model, fastFreeModel, "openrouter/free"]
+        : [model, "openrouter/free"])];
     for (const candidate of candidates) {
       const providerRequest = {
         method: "POST",
@@ -125,7 +129,7 @@ export default async function handler(request) {
         if (upstream.ok || ![400, 404, 429, 502, 503, 504].includes(upstream.status) || attempt === 1) break;
         await new Promise((resolve) => setTimeout(resolve, 600));
       }
-      const retryCandidate = voiceTurn
+      const retryCandidate = voiceTurn || freeModelTurn
         ? [400, 404, 429, 502, 503, 504].includes(upstream.status)
         : [400, 404].includes(upstream.status);
       if (upstream.ok || !retryCandidate || candidate === candidates[candidates.length - 1]) break;
