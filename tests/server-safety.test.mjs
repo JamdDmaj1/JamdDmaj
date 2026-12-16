@@ -640,7 +640,7 @@ test("rate limits use one atomic Redis script per request", { concurrency: false
     const result = await enforceRateLimits(new Request("https://example.test/api/chat", {
       headers: { "x-forwarded-for": "203.0.113.10" }
     }), "test-device");
-    assert.equal(result.remaining, 79);
+    assert.equal(result.remaining, 399);
     assert.equal(requests.length, 1);
     assert.equal(requests[0].url, "https://redis.example.test/pipeline");
     const body = JSON.parse(requests[0].options.body);
