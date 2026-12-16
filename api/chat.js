@@ -298,7 +298,7 @@ function sanitizeMessages(value) {
     const role = ["system", "user", "assistant"].includes(message?.role) ? message.role : "";
     if (!role) return [];
     if (typeof message.content === "string") {
-      return [{ role, content: message.content.slice(0, 50000) }];
+      return [{ role, content: message.content.slice(0, role === "system" ? 90000 : 50000) }];
     }
     if (role !== "user" || !Array.isArray(message.content)) return [];
     const parts = message.content.slice(0, 4).flatMap((part) => {
