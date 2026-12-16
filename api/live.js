@@ -29,7 +29,7 @@ export default async function handler(request) {
   }
 
   try {
-    await enforceRateLimits(request, `live-${deviceId}`);
+  await enforceRateLimits(request, deviceId, "live");
     const input = await request.json();
     const query = String(input.query || "").replace(/\s+/g, " ").trim().slice(0, MAX_QUERY_LENGTH);
     if (!query) return jsonResponse(request, { ok: true, context: "", results: [] });

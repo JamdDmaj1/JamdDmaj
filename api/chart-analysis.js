@@ -35,7 +35,7 @@ export default async function handler(request) {
     if (!image) return jsonResponse(request, { error: { message: "Adjunta una captura PNG, JPEG o WEBP valida." } }, 400);
     const context = String(input?.context || "").trim().slice(0, 500);
     const attempt = Math.max(0, Math.min(1, Number.parseInt(input?.attempt, 10) || 0));
-    const usage = await enforceRateLimits(request, deviceId);
+  const usage = await enforceRateLimits(request, deviceId, "chart");
     const state = await getProServerState().catch(() => ({}));
     const marketDirection = normalizeMarketDirection(state?.status?.marketDirection);
     const userHash = await hashIdentifier(deviceId);
