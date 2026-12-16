@@ -11166,7 +11166,8 @@ async function openAppUpdateDownload() {
 
         const prompt = els.prompt.value.trim();
         if (!prompt && !pendingImages.length && !pendingTextFiles.length) return;
-        const pendingInterruption = lastInterruption && lastInterruption.chatId === currentChatId ? lastInterruption : null;
+        const pendingInterruption = typeof lastInterruption !== "undefined"
+          && lastInterruption && lastInterruption.chatId === currentChatId ? lastInterruption : null;
         let resumeContinuation = false;
         if (pendingInterruption && !pendingImages.length && !pendingTextFiles.length
           && window.JamdBargeInModel?.isResumeCommand?.(prompt)) {
