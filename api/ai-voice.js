@@ -6,6 +6,7 @@ import {
 import {
   MAX_NEURAL_TEXT,
   NEURAL_SPEECH_FORMAT,
+  normalizeSpokenBrand,
   resolveNeuralVoice,
   resolveSpeechStyle,
   sanitizeNeuralText
@@ -51,7 +52,7 @@ export default async function handler(req, res) {
   if (String(input?.text || "").length > MAX_INPUT_CHARS) {
     return sendJson(res, headers, 413, { error: { message: "The voice text is too long." } });
   }
-  const text = sanitizeNeuralText(input?.text);
+  const text = normalizeSpokenBrand(sanitizeNeuralText(input?.text));
   if (!text) {
     return sendJson(res, headers, 400, { error: { message: "The voice text is empty." } });
   }

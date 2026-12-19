@@ -3764,6 +3764,12 @@
         display: none;
       }
 
+      .top-actions .pill-btn#commandCenterBtn {
+        display: inline-flex !important;
+        order: -2;
+        flex-shrink: 0;
+      }
+
       .top-actions .pill-btn#learnBtn {
         display: block;
       }
@@ -4166,6 +4172,11 @@
           <span id="modelLabel">One group. Every system.</span>
         </div>
         <div class="top-actions">
+          <button class="pill-btn command-center-trigger" id="commandCenterBtn" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" aria-expanded="false" aria-label="Search or jump to" title="Search or jump to (Ctrl K)">
+            <svg class="command-center-trigger-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+            <span class="command-center-trigger-label">Search</span>
+            <kbd class="command-center-kbd" aria-hidden="true">Ctrl K</kbd>
+          </button>
           <button class="pill-btn" id="learnBtn" type="button">Learn</button>
           <button class="pill-btn" id="marketsBtn" type="button">Markets</button>
           <button class="pill-btn" id="tradingDemoBtn" type="button">Trade</button>
@@ -5479,7 +5490,7 @@
       const MOBILE_OAUTH_URL = "jamddmaj://oauth";
       const MOBILE_GOOGLE_URL = "jamddmaj://google";
       const MOBILE_REWARDS_URL = "jamddmaj://rewards";
-      let APP_VERSION = "1.81.237";
+      let APP_VERSION = "1.81.238";
       const GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/JamdDmaj1/JamdDmaj/releases/latest";
       const DEFAULT_APK_URL = "https://github.com/JamdDmaj1/JamdDmaj/releases/latest/download/JamdDmaj-AI.apk";
       const BACKUP_API_URL = `${WEB_APP_URL}api/backup`;
@@ -12737,6 +12748,10 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
           .replace(/[*_~>#|]/g, " ")
           .replace(/[•◆◇▪▫◦]/g, " ")
           .replace(/\bhttps?:\/\/\S+/gi, " link ")
+          .replace(/(^|[^\w@./-])JamdDmaj(?![\w/-]|\.\w)/gi, "$1Jamd")
+          .replace(/(^|[^\w@./-])Jamd\s+Dmaj\b/gi, "$1Jamd")
+          .replace(/(^|[^\w@./-])Jam\s+D\s+Maj\b/gi, "$1Jamd")
+          .replace(/(^|[^\w@./-])Jam\s+Dmaj\b/gi, "$1Jamd")
           .replace(/\s+([.,;:!?])/g, "$1")
           .replace(/\s+/g, " ")
           .trim();
@@ -17111,9 +17126,10 @@ if (tgResult) {
   <button class="rewards-app-back" id="rewardsAppBack" type="button">← Back to app</button>
 </section>
 <script type="module" src="fair-launch-ui.js?v=1.38.27"></script>
-  <script type="module" src="wallet-login-ui.js?v=1.81.237"></script>
+  <script type="module" src="wallet-login-ui.js?v=1.81.238"></script>
   <script type="module" src="web-trial-ui.js"></script>
   <script type="module" src="jamd-credit-ui.js"></script>
   <script type="module" src="first-visit-ui.js"></script>
+  <script type="module" src="command-center.js"></script>
 </body>
 </html>

@@ -77,6 +77,25 @@ exchange is shown only when its adapter and market metadata are verified.
   and position dashboard online but stops the execution engine.
 - Resume only after reviewing: `live-service/deploy/resume-engine.sh`.
 
+## Engine liveness watchdog
+
+On the VPS, `jamddmaj-live-watchdog.timer` checks `GET /live/health` every
+minute. If the execution engine is enabled but its heartbeat (`lastRunAt`, or
+the service start time when no cycle has completed yet) is older than five
+minutes, the watchdog logs `LIVE_WATCHDOG` and runs
+`systemctl restart jamddmaj-live`. The service starts a fresh engine on boot;
+systemd restarts it again if it crashes. When the engine is intentionally
+disabled the watchdog does nothing.
+
+The unit and script are installed by `deploy/install-vps.sh` to
+`/etc/systemd/system/` and `/usr/local/sbin/jamddmaj-live-watchdog.mjs`.
+Inspect it with:
+
+```bash
+systemctl list-timers jamddmaj-live-watchdog.timer
+journalctl -u jamddmaj-live-watchdog.service -n 50 --no-pager
+```
+
 ## Exchange verification
 
 Only exchanges listed in `JAMDDMAJ_LIVE_VERIFIED_EXCHANGES` can turn real live
@@ -84,4 +103,3 @@ trading on. The default is `bitget`. After an exchange has been tested with a
 dedicated account, add it to this comma-separated environment variable and
 restart the service. Unverified exchanges remain available for read-only
 connection and balance checks.
-

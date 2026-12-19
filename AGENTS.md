@@ -1,5 +1,9 @@
 # Project instructions
 
+## Brand pronunciation (always)
+
+The written brand remains **JamdDmaj AI** in the product UI, lockups, files and URLs. The voice/TTS brand is **Jamd AI** — never synthesize “Jam D Maj” or “Dmaj” when the brand is spoken. Server speech routes normalize through `normalizeSpokenBrand` in `lib/neural-voice.js`; browser speech/text-to-speech normalizes in `normalizeSpeechText` before synthesis. Do not change display copy for this rule. URLs and e-mail addresses keep their exact spelling.
+
 ## Keep Discover aligned with every web update
 
 The user explicitly requires maintaining `discover.html` alongside the main

@@ -1,0 +1,8 @@
+[Unit]
+Description=JamdDmaj Live engine heartbeat watchdog
+After=jamddmaj-live.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/node /usr/local/sbin/jamddmaj-live-watchdog.mjs
+TimeoutStartSec=75

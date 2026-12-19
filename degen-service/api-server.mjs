@@ -7,6 +7,7 @@ import {join} from 'node:path';
 import {scanDegen} from './lib/scanner.mjs';
 import {solUsdPrice} from './lib/jupiter.mjs';
 import {readEnv} from './lib/custody.mjs';
+import {createDegenAuth} from './lib/auth.mjs';
 import {tokenPairs, bestPair, rugReport} from '../degen-lab/lib/sources.mjs';
 import {normalizeCandidate, scoreCandidate} from '../degen-lab/lib/score.mjs';
 
@@ -15,9 +16,11 @@ const CONFIG = join(ROOT, 'config.json');
 const STATE = join(ROOT, 'state.json');
 const PORT = Number(process.env.DEGEN_API_PORT || 8792);
 const REWARDS = process.env.REWARDS_API_URL || 'http://127.0.0.1:8791';
+const APP_BASE = process.env.JAMDDMAJ_APP_BASE_URL || 'https://www.jamddmaj.com';
 const REWARDS_ENV = process.env.REWARDS_ENV || '/etc/jamddmaj-rewards/rewards.env';
 const REWARDS_PROXY_SECRET = readEnv(REWARDS_ENV).REWARDS_PROXY_SECRET || '';
 const ALLOWED = new Set(['https://www.jamddmaj.com', 'https://localhost', 'capacitor://localhost', 'http://localhost', 'http://127.0.0.1:52585']);
+const auth = createDegenAuth({rewardsBase: REWARDS, appBase: APP_BASE, rewardsProxySecret: REWARDS_PROXY_SECRET});
 
 function readJson(path, fallback) { try { return JSON.parse(readFileSync(path, 'utf8')); } catch { return fallback; } }
 function config() { return readJson(CONFIG, {}); }
@@ -40,14 +43,6 @@ async function body(request) {
   let raw = '';
   for await (const chunk of request) { raw += chunk; if (raw.length > 12000) throw new Error('body too large'); }
   return raw ? JSON.parse(raw) : {};
-}
-async function auth(request) {
-  const header = String(request.headers.authorization || '');
-  if (!header.startsWith('Bearer ')) return null;
-  const response = await fetch(REWARDS + '/api/me', {headers: {Authorization: header, Accept: 'application/json', 'x-rewards-proxy-secret': REWARDS_PROXY_SECRET}, signal: AbortSignal.timeout(8000)});
-  if (!response.ok) return null;
-  const data = await response.json().catch(() => null);
-  return data?.user || data?.me || null;
 }
 function mask(email) { const [name, domain] = String(email || '').split('@'); return name ? name.slice(0, 2) + '***@' + domain : ''; }
 let priceCache = {at: 0, value: 0};

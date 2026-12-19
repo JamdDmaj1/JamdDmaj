@@ -47,13 +47,17 @@ npm install --omit=dev --no-audit --no-fund
 
 install -d -o jamddmaj-live -g jamddmaj-live -m 700 /opt/jamddmaj-live/deploy
 install -m 755 "$ROOT/live-service/deploy/backup-live.mjs" /opt/jamddmaj-live/deploy/backup-live.mjs
+install -m 755 "$ROOT/live-service/deploy/engine-watchdog.mjs" /usr/local/sbin/jamddmaj-live-watchdog.mjs
 install -m 644 "$ROOT/live-service/deploy/jamddmaj-live.service" /etc/systemd/system/jamddmaj-live.service
 install -m 644 "$ROOT/live-service/deploy/jamddmaj-live-backup.service" /etc/systemd/system/jamddmaj-live-backup.service
 install -m 644 "$ROOT/live-service/deploy/jamddmaj-live-backup.timer" /etc/systemd/system/jamddmaj-live-backup.timer
+install -m 644 "$ROOT/live-service/deploy/jamddmaj-live-watchdog.service" /etc/systemd/system/jamddmaj-live-watchdog.service
+install -m 644 "$ROOT/live-service/deploy/jamddmaj-live-watchdog.timer" /etc/systemd/system/jamddmaj-live-watchdog.timer
 systemctl daemon-reload
 systemctl enable jamddmaj-live
 systemctl restart jamddmaj-live
 systemctl enable --now jamddmaj-live-backup.timer
+systemctl enable --now jamddmaj-live-watchdog.timer
 sleep 2
 systemctl is-active jamddmaj-live
 curl -fsS --max-time 5 http://127.0.0.1:8790/live/health
