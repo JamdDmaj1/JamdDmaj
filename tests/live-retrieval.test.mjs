@@ -10,10 +10,12 @@ import {
   isPrivateNetworkHost,
   isWeatherIntent,
   parseBingRss,
+  parseBingNewsRss,
   parseGoogleNewsRss,
   parseReaderPage,
   parseWikipediaResults,
-  searchLive
+  searchLive,
+  simplifySearchQuery
 } from "../lib/live-retrieval.js";
 
 const BING_XML = `<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel>
@@ -50,6 +52,15 @@ test("live retrieval detects languages, editions and news/en encyclopedia intent
   assert.equal(isEncyclopediaIntent("latest AI news"), false);
 });
 
+test("search queries drop question filler and planner dates without losing meaning", () => {
+  assert.equal(simplifySearchQuery("quien es el presidente de Colombia actual 2026-12-20"), "presidente de Colombia");
+  assert.equal(simplifySearchQuery("who is the president of the United States"), "president of the United States");
+  assert.equal(simplifySearchQuery("latest AI news today"), "latest AI news");
+  assert.equal(simplifySearchQuery("clima en Madrid hoy"), "clima en Madrid");
+  assert.equal(simplifySearchQuery("cuanto es 2 mas 2"), "cuanto es 2 mas 2");
+  assert.equal(simplifySearchQuery("   "), "");
+});
+
 test("RSS and Wikipedia parsers normalize safe links and dates", () => {
   const bing = parseBingRss(BING_XML);
   assert.equal(bing.length, 2);
@@ -62,10 +73,34 @@ test("RSS and Wikipedia parsers normalize safe links and dates", () => {
   assert.equal(news[0].source, "Example News");
   assert.equal(news[0].type, "news_result");
   assert.match(news[0].url, /^https:\/\/news\.google\.com\//);
+  const bingNews = parseBingNewsRss(BING_XML);
+  assert.equal(bingNews.length, 2);
+  assert.equal(bingNews[0].type, "news_result");
+  assert.equal(bingNews[0].source, "Bing News RSS");
   const wiki = parseWikipediaResults(WIKI_JSON);
   assert.equal(wiki.length, 2);
   assert.equal(wiki[0].title, "Artificial intelligence");
   assert.match(wiki[0].source, /Wikipedia/);
+});
+
+test("searchLive sends the simplified query to news and web providers", async () => {
+  const urls = [];
+  const fetchImpl = async (url) => {
+    urls.push(String(url));
+    if (String(url).startsWith("https://en.wikipedia.org/")) return Response.json(WIKI_JSON);
+    return new Response(`<rss><channel><item><title>Result</title><link>https://example.com/result</link><description>Result</description></item></channel></rss>`, { status: 200 });
+  };
+  await searchLive("quien es el presidente de Colombia actual 2026-12-20", { fetchImpl });
+  const decoded = urls.map((url) => decodeURIComponent(url));
+  const newsUrl = decoded.find((url) => url.includes("news.google.com"));
+  const bingNewsUrl = decoded.find((url) => url.includes("bing.com/news/search"));
+  const bingWebUrl = decoded.find((url) => url.includes("bing.com/search"));
+  const wikiUrl = decoded.find((url) => url.includes("wikipedia.org"));
+  assert.ok(newsUrl && bingNewsUrl && bingWebUrl && wikiUrl);
+  for (const url of [newsUrl, bingNewsUrl, bingWebUrl, wikiUrl]) {
+    assert.match(url, /presidente de Colombia/);
+    assert.doesNotMatch(url, /2026-12-20|quien es|actual/i);
+  }
 });
 
 test("live retrieval only reads public HTTP URLs and extracts bounded page text", () => {
@@ -105,7 +140,7 @@ test("multi-source live search runs in parallel and survives a provider failure"
   };
   const live = await searchLive("latest AI news today", { fetchImpl });
   assert.equal(live.results[0].type, "news_result");
-  assert.ok(live.results.some((item) => item.source === "Bing RSS"));
+  assert.ok(live.results.some((item) => ["Bing RSS", "Bing News RSS"].includes(item.source)));
   assert.equal(live.diagnostics.bing.ok, true);
   assert.equal(live.diagnostics.wikipedia, undefined);
   assert.equal(calls.some((url) => url.includes("news.google.com")), true);
