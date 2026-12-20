@@ -69,7 +69,7 @@ export default async function handler(req, res) {
     return sendJson(res, headers, 503, { error: { code: "voice-rate-unavailable" } });
   }
 
-  const voice = resolveNeuralVoice(input?.locale);
+  const voice = resolveNeuralVoice(input?.locale, input?.voice, text);
   const style = resolveSpeechStyle(input?.style);
   const tts = new EdgeTTS({
     voice: voice.voice,

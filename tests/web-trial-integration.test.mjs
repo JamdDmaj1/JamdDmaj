@@ -5,6 +5,7 @@ import { issueTrialSession, authenticateTrial, trialHash } from "../lib/web-tria
 import { trialCopy } from "../web-trial-ui.js";
 import { CONSUME_TRIAL_SCRIPT, REFUND_TRIAL_SCRIPT } from "../lib/trial-credits.js";
 import { CONSUME_PAID_CREDIT_SCRIPT } from "../lib/account-credits.js";
+import { chooseFreeModelCandidates } from "../lib/free-models.js";
 
 test("opaque sessions resolve only a server-stored account", async () => {
   const account = await trialHash("google:test-user");
@@ -27,6 +28,7 @@ test("trial labels exist in every supported language",()=>{
 test("managed chat enforces session, quota and replay protection and refunds provider failures",async()=>{
   const originalFetch=globalThis.fetch;
   const env={...process.env};
+  const freeCandidateCount=chooseFreeModelCandidates({mode:"smart"}).length;
   Object.assign(process.env,{OPENROUTER_API_KEY:"test",UPSTASH_REDIS_REST_URL:"https://redis.test",UPSTASH_REDIS_REST_TOKEN:"test"});
   let credits=20, calls=0, fail=false;
   const spent=new Map();
@@ -65,6 +67,6 @@ test("managed chat enforces session, quota and replay protection and refunds pro
       assert.equal(body.error.stage,mode==='timeout'?'provider':'provider-response');
       assert.equal(JSON.stringify(body).includes('sensitive'),false);assert.equal(credits,19);
     }
-    credits=0;assert.equal((await chat(request(crypto.randomUUID()))).status,403);assert.equal(calls,10);
+    credits=0;assert.equal((await chat(request(crypto.randomUUID()))).status,403);assert.equal(calls,1+3*freeCandidateCount);
   } finally {globalThis.fetch=originalFetch; for(const key of Object.keys(process.env))if(!(key in env))delete process.env[key];Object.assign(process.env,env);}
 });

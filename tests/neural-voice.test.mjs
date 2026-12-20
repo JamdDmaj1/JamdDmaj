@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   MAX_NEURAL_TEXT,
+  NEURAL_VOICE_IDS,
   normalizeSpokenBrand,
   resolveNeuralVoice,
   resolveSpeechStyle,
@@ -23,9 +24,25 @@ test("unknown neural voice locales fall back to English", () => {
   assert.equal(resolveNeuralVoice("").voice, "en-US-AvaMultilingualNeural");
 });
 
+test("neural voice personas cover warm female/male and multilingual choices", () => {
+  assert.ok(NEURAL_VOICE_IDS.includes("jamd:andrew"));
+  assert.equal(resolveNeuralVoice("en-US", "jamd:andrew").voice, "en-US-AndrewMultilingualNeural");
+  assert.equal(resolveNeuralVoice("es-ES", "jamd:andrew").voice, "es-US-AlonsoNeural");
+  assert.equal(resolveNeuralVoice("ja-JP", "jamd:emma").voice, "en-US-EmmaMultilingualNeural");
+  assert.equal(resolveNeuralVoice("en-US", "jamd:brian").lang, "en-US");
+  assert.equal(resolveNeuralVoice("en-US", "unknown-voice").voice, "en-US-AvaMultilingualNeural");
+});
+
+test("voice language follows confidently detected response text", () => {
+  const spoken = resolveNeuralVoice("en-US", "jamd:ava", "Hola, esta es una prueba de voz en español para confirmar el idioma.");
+  assert.equal(spoken.language, "es");
+  assert.equal(spoken.voice, "es-US-PalomaNeural");
+});
+
 test("speech styles map to controlled rate and pitch", () => {
   assert.deepEqual(resolveSpeechStyle("calm"), { rate: "-8%", pitch: "-2Hz" });
   assert.deepEqual(resolveSpeechStyle("unknown"), { rate: "-2%", pitch: "-1Hz" });
+  assert.deepEqual(resolveSpeechStyle("fast"), { rate: "+12%", pitch: "+1Hz" });
 });
 
 test("neural speech text strips control characters and respects the length limit", () => {
