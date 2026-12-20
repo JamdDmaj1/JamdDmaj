@@ -80,8 +80,10 @@ test("Listen prefetches the next neural audio chunk while the current one is sti
   assert.deepEqual(playCalls.map((entry) => entry.text), ["one", "two", "three"]);
 });
 
-test("voice streaming and hands-free barge-in are off by default and wired in settings", () => {
-  assert.match(html, /autoSpeak: false,\s*\n\s*voiceStreaming: false,\s*\n\s*voiceBargeIn: false,/);
+test("voice streaming stays off by default while hands-free barge-in is restored with a one-time migration", () => {
+  assert.match(html, /autoSpeak: false,\s*\n\s*voiceStreaming: false,\s*\n\s*voiceBargeIn: true,/);
+  assert.match(html, /voiceBargeInDefault: "jamdV6VoiceBargeInDefault"/);
+  assert.match(html, /if \(localStorage\.getItem\(STORAGE\.voiceBargeInDefault\) !== "true"\) \{\s*\n\s*settings\.voiceBargeIn = true;\s*\n\s*localStorage\.setItem\(STORAGE\.voiceBargeInDefault, "true"\);\s*\n\s*localStorage\.setItem\(STORAGE\.settings, JSON\.stringify\(settings\)\);/);
   assert.match(html, /<input id="voiceStreamingInput" type="checkbox">/);
   assert.match(html, /<input id="voiceBargeInInput" type="checkbox">/);
   assert.match(html, /voiceStreaming: document\.getElementById\("voiceStreamingInput"\)/);

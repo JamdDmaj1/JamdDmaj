@@ -3067,6 +3067,91 @@
       display: flex;
     }
 
+    .voice-dock {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 6px;
+      width: min(var(--message-width), 100%);
+      margin: 0 auto 8px;
+      font-size: 0.74rem;
+      font-weight: 650;
+    }
+
+    .voice-dock[hidden] {
+      display: none;
+    }
+
+    .voice-dock-toggle,
+    .voice-dock-options {
+      border: 1px solid var(--line);
+      background: var(--panel-solid);
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.12);
+    }
+
+    .voice-dock-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      max-width: 100%;
+      padding: 6px 10px;
+      border-radius: 999px;
+      color: var(--text);
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .voice-dock-label {
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    #voiceDockCurrent {
+      max-width: 18ch;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .voice-dock-chevron {
+      color: var(--muted);
+      font-size: 0.68rem;
+    }
+
+    .voice-dock-options {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      padding: 4px;
+      border-radius: 14px;
+    }
+
+    .voice-dock-options[hidden] {
+      display: none;
+    }
+
+    .voice-dock-option {
+      border: 1px solid transparent;
+      border-radius: 10px;
+      padding: 6px 10px;
+      background: transparent;
+      color: var(--text);
+      font: inherit;
+      font-weight: 650;
+      cursor: pointer;
+    }
+
+    .voice-dock-option:hover {
+      border-color: var(--line);
+    }
+
+    .voice-dock-option[aria-pressed="true"] {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
     .voice-status-dot {
       flex: 0 0 auto;
       width: 9px;
@@ -5013,6 +5098,19 @@
           <span class="voice-status-text" id="voiceStatusText">Voice mode is ready</span>
           <button class="voice-end-btn" id="endVoiceBtn" type="button">End</button>
         </div>
+        <div class="voice-dock" id="voiceDock" hidden>
+          <button class="voice-dock-toggle" id="voiceDockToggle" type="button" aria-expanded="false" aria-controls="voiceDockOptions" title="Change voice">
+            <span class="voice-dock-label">Voice</span>
+            <strong id="voiceDockCurrent">Ava</strong>
+            <span class="voice-dock-chevron" aria-hidden="true">&#9662;</span>
+          </button>
+          <div class="voice-dock-options" id="voiceDockOptions" role="group" aria-label="Voice" hidden>
+            <button class="voice-dock-option" type="button" data-voice="jamd:ava" aria-pressed="false" title="Ava - warm female voice">Ava</button>
+            <button class="voice-dock-option" type="button" data-voice="jamd:andrew" aria-pressed="false" title="Andrew - warm male voice">Andrew</button>
+            <button class="voice-dock-option" type="button" data-voice="jamd:emma" aria-pressed="false" title="Emma - bright multilingual female voice">Emma</button>
+            <button class="voice-dock-option" type="button" data-voice="jamd:brian" aria-pressed="false" title="Brian - calm multilingual male voice">Brian</button>
+          </div>
+        </div>
         <div class="attachment-tray" id="attachmentTray"></div>
         <div class="composer">
           <input id="fileInput" aria-label="Upload text file" type="file" accept="image/png,image/jpeg,image/webp,image/gif,.txt,.md,.json,.csv,.js,.html,.css,.py" multiple hidden>
@@ -5522,7 +5620,7 @@
       const MOBILE_OAUTH_URL = "jamddmaj://oauth";
       const MOBILE_GOOGLE_URL = "jamddmaj://google";
       const MOBILE_REWARDS_URL = "jamddmaj://rewards";
-      let APP_VERSION = "1.81.241";
+      let APP_VERSION = "1.81.242";
       const GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/JamdDmaj1/JamdDmaj/releases/latest";
       const DEFAULT_APK_URL = "https://github.com/JamdDmaj1/JamdDmaj/releases/latest/download/JamdDmaj-AI.apk";
       const BACKUP_API_URL = `${WEB_APP_URL}api/backup`;
@@ -5538,22 +5636,26 @@
         normal: {
           en: {
             title: "What's new in JamdDmaj AI",
-            intro: "Voice playback stability update.",
+            intro: "Voice identity, background voice and cleaner speech.",
             button: "Got it",
             items: [
-              ["Continuous voice replies", "Jamd now waits for the full answer and plays it in one continuous audio pass. Listen no longer stops at 3,500 characters and preloads the next audio chunk."],
-              ["Interrupt on your terms", "The microphone no longer listens while Jamd speaks by default, avoiding audio cutouts on devices that pause media during speech recognition. Tap the microphone to interrupt, or enable Hands-free interruption in Settings."],
-              ["Speed is still an option", "Immediate voice (streaming) remains available in Settings for lower-latency speech; it may pause between chunks on some devices."]
+              ["A voice with a name", "When asked its name, Jamd now answers with the active voice: Ava, Andrew, Emma or Brian. The app itself remains JamdDmaj AI."],
+              ["Voice mode in the background", "On Android, voice mode keeps listening and speaking while the app is in the background, until you end it. A persistent notification lets you return to turn it off."],
+              ["Interrupt while Jamd speaks", "Hands-free interruption is enabled again by default and now runs with the foreground voice service. You can still turn it off in Settings if your device cuts audio."],
+              ["Quick voice switcher", "When voice mode starts, the available voices appear for a few seconds and collapse into a small pill. Tap it whenever you want to switch voices."],
+              ["No symbols read aloud", "Spoken replies skip emojis, markdown, HTML and decorative symbols, and read web links as the word link while keeping punctuation and accents."]
             ]
           },
           es: {
             title: "Novedades de JamdDmaj AI",
-            intro: "Actualización de estabilidad de reproducción de voz.",
+            intro: "Identidad de voz, voz en segundo plano y voz más limpia.",
             button: "Entendido",
             items: [
-              ["Respuestas de voz continuas", "Jamd ahora espera a que termine la respuesta y la reproduce en una sola pasada continua. Escuchar ya no se corta a los 3500 caracteres y precarga el siguiente fragmento de audio."],
-              ["Interrumpe a tu manera", "Por defecto el micrófono ya no escucha mientras Jamd habla, para evitar cortes en equipos que pausan el audio durante el reconocimiento de voz. Toca el micrófono para interrumpir o activa Hands-free interruption en Ajustes."],
-              ["La velocidad sigue disponible", "Immediate voice (streaming) sigue disponible en Ajustes para una respuesta con menos latencia; puede hacer pausas entre fragmentos en algunos equipos."]
+              ["Una voz con nombre propio", "Cuando le preguntas cómo se llama, Jamd ahora responde con la voz activa: Ava, Andrew, Emma o Brian. La app sigue siendo JamdDmaj AI."],
+              ["Modo voz en segundo plano", "En Android, el modo voz sigue escuchando y hablando aunque la app esté en segundo plano, hasta que lo termines. Una notificación persistente te permite volver para apagarlo."],
+              ["Interrumpe mientras Jamd habla", "La interrupción manos libres vuelve a estar activa por defecto y ahora funciona con el servicio de voz en primer plano. Puedes desactivarla en Ajustes si tu equipo corta el audio."],
+              ["Selector rápido de voz", "Al activar el modo voz, las voces disponibles aparecen unos segundos y se minimizan en una pequeña píldora. Tócala cuando quieras para cambiar de voz."],
+              ["Sin símbolos leídos en voz alta", "Las respuestas habladas omiten emojis, markdown, HTML y símbolos decorativos, y leen los enlaces web como la palabra link, conservando la puntuación y los acentos."]
             ]
           }
         },
@@ -6445,6 +6547,7 @@
         tutorial: "jamdV3TutorialSeen",
         markets: "jamdV2MarketsOpen",
         costProfile: "jamdV2CostProfile",
+        voiceBargeInDefault: "jamdV6VoiceBargeInDefault",
         oauthVerifier: "jamdV2OauthVerifier",
         googleOAuthState: "jamdV4GoogleOauthState",
         googleOAuthVerifier: "jamdV4GoogleOauthVerifier",
@@ -6482,7 +6585,7 @@
         rememberKey: false,
         autoSpeak: false,
         voiceStreaming: false,
-        voiceBargeIn: false,
+        voiceBargeIn: true,
         liveWeb: false,
         allowPaidImages: false,
         language: "en",
@@ -6820,6 +6923,10 @@
         voiceStatus: document.getElementById("voiceStatus"),
         voiceStatusText: document.getElementById("voiceStatusText"),
         endVoiceButton: document.getElementById("endVoiceBtn"),
+        voiceDock: document.getElementById("voiceDock"),
+        voiceDockToggle: document.getElementById("voiceDockToggle"),
+        voiceDockOptions: document.getElementById("voiceDockOptions"),
+        voiceDockCurrent: document.getElementById("voiceDockCurrent"),
         tutorial: document.getElementById("tutorialDialog"),
         marketTrending: document.getElementById("marketTrending"),
         marketGroups: document.getElementById("marketGroups"),
@@ -6856,7 +6963,12 @@
       if (!settings.voiceName) settings.voiceName = "jamd:ava";
       if (!settings.speechLanguage) settings.speechLanguage = "auto";
       if (typeof settings.voiceStreaming !== "boolean") settings.voiceStreaming = false;
-      if (typeof settings.voiceBargeIn !== "boolean") settings.voiceBargeIn = false;
+      if (typeof settings.voiceBargeIn !== "boolean") settings.voiceBargeIn = true;
+      if (localStorage.getItem(STORAGE.voiceBargeInDefault) !== "true") {
+        settings.voiceBargeIn = true;
+        localStorage.setItem(STORAGE.voiceBargeInDefault, "true");
+        localStorage.setItem(STORAGE.settings, JSON.stringify(settings));
+      }
       if (localStorage.getItem(STORAGE.costProfile) !== "3") {
         settings.chatModel = DEFAULT_SETTINGS.chatModel;
         settings.liveWeb = false;
@@ -6888,6 +7000,7 @@
       let priceFetchInProgress = false;
       let voiceRecognition = null;
       let speechSessionId = 0;
+      let voiceDockCollapseTimer = null;
       const NEURAL_VOICE_ID = "jamd:ava";
       const NEURAL_VOICE_OPTIONS = [
         ["jamd:ava", "JamdDmaj AI Neural — Ava (warm female)"],
@@ -6898,6 +7011,54 @@
       const NEURAL_VOICE_IDS = NEURAL_VOICE_OPTIONS.map(([id]) => id);
       function isNeuralVoice(value) {
         return NEURAL_VOICE_IDS.includes(String(value || ""));
+      }
+      const NEURAL_VOICE_PERSONA_NAMES = {
+        "jamd:ava": "Ava",
+        "jamd:andrew": "Andrew",
+        "jamd:emma": "Emma",
+        "jamd:brian": "Brian"
+      };
+      const NEURAL_VOICE_PERSONA_DESCRIPTIONS = {
+        "jamd:ava": "Warm female voice",
+        "jamd:andrew": "Warm male voice",
+        "jamd:emma": "Bright multilingual female voice",
+        "jamd:brian": "Calm multilingual male voice"
+      };
+      function activeNeuralVoiceName() {
+        const id = String(settings.voiceName || "");
+        return Object.prototype.hasOwnProperty.call(NEURAL_VOICE_PERSONA_NAMES, id)
+          ? NEURAL_VOICE_PERSONA_NAMES[id]
+          : "";
+      }
+      function activeVoiceIdentityName() {
+        return activeNeuralVoiceName() || "Jamd AI";
+      }
+      function localVoiceIdentityReply(value) {
+        const name = activeVoiceIdentityName();
+        let normalized = String(value || "")
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .toLowerCase()
+          .replace(/['’]/g, "")
+          .replace(/[¿?¡!.,;:"]/g, " ")
+          .replace(/[^a-z0-9\s]/g, " ")
+          .replace(/\s+/g, " ")
+          .trim();
+        normalized = normalized
+          .replace(/^(?:hola|hello|hi|hey|oye|disculpa|perdona)\b\s*/, "")
+          .replace(/\s+(?:por favor|please)$/, "")
+          .trim()
+          .replace(/^(?:dime|tell me)\s+/, "");
+        if (!normalized) return "";
+        const spanishVoice = /^(?:como se llama (?:tu|la) voz|como se llama la voz(?: que (?:hablas|usas|tienes))?|cual es el nombre de (?:tu|la) voz|que nombre tiene (?:tu|la) voz)$/.test(normalized);
+        if (spanishVoice) return `Mi voz se llama ${name}.`;
+        const spanishIdentity = /^(?:como te llamas|como te llaman|cual es tu nombre|que nombre tienes|dime tu nombre|tu nombre|quien eres|como se llama)$/.test(normalized);
+        if (spanishIdentity) return `Me llamo ${name}.`;
+        const englishVoice = /^(?:whats (?:the name of )?your voice(?: called)?|what is (?:the name of )?your voice(?: called)?|how is your voice called)$/.test(normalized);
+        if (englishVoice) return `My voice is called ${name}.`;
+        const englishIdentity = /^(?:whats your name|what is your name|what are you called|what should i call you|who are you|tell me your name|your name)$/.test(normalized);
+        if (englishIdentity) return `My name is ${name}.`;
+        return "";
       }
       let activeNeuralAudio = null;
       let neuralVoicePlaying = false;
@@ -10274,6 +10435,110 @@ function renderProServerHistory(history) {
           voiceInputButton.classList.toggle("active", voiceConversationActive);
           voiceInputButton.classList.toggle("listening", state === "listening");
         }
+        syncVoiceDock();
+        if (!voiceConversationActive) {
+          stopVoiceBackgroundService();
+        } else if (["ready", "listening", "thinking", "speaking", "reconnecting"].includes(state)) {
+          startVoiceBackgroundService();
+        }
+      }
+
+      function nativeVoiceBackgroundPlugin() {
+        return isNativeApp() ? getNativePlugin("VoiceBackground") : null;
+      }
+
+      function startVoiceBackgroundService() {
+        if (!voiceConversationActive || !settings.autoSpeak) return;
+        const plugin = nativeVoiceBackgroundPlugin();
+        if (!plugin?.start) return;
+        try {
+          Promise.resolve(plugin.start()).catch(() => {});
+        } catch {}
+      }
+
+      function stopVoiceBackgroundService() {
+        const plugin = nativeVoiceBackgroundPlugin();
+        if (!plugin?.stop) return;
+        try {
+          Promise.resolve(plugin.stop()).catch(() => {});
+        } catch {}
+      }
+
+      function voiceBackgroundSupported() {
+        return Boolean(isNativeApp() && getNativePlugin("VoiceBackground")?.start);
+      }
+
+      function currentVoiceDockName() {
+        const id = String(settings.voiceName || "");
+        if (NEURAL_VOICE_PERSONA_NAMES[id]) return NEURAL_VOICE_PERSONA_NAMES[id];
+        if (id === "__system__") return "System default";
+        return id || "Ava";
+      }
+
+      function syncVoiceDock() {
+        if (!els.voiceDock) return;
+        const visible = voiceConversationActive && settings.autoSpeak;
+        els.voiceDock.hidden = !visible;
+        if (!visible) {
+          clearTimeout(voiceDockCollapseTimer);
+          voiceDockCollapseTimer = null;
+          if (els.voiceDockOptions) els.voiceDockOptions.hidden = true;
+          els.voiceDockToggle?.setAttribute("aria-expanded", "false");
+          return;
+        }
+        if (els.voiceDockCurrent) els.voiceDockCurrent.textContent = currentVoiceDockName();
+        els.voiceDockOptions?.querySelectorAll("[data-voice]").forEach((button) => {
+          button.setAttribute("aria-pressed", String(button.dataset.voice === settings.voiceName));
+        });
+      }
+
+      function setVoiceDockExpanded(expanded, autoCollapse = false) {
+        if (!els.voiceDock || !els.voiceDockOptions) return;
+        clearTimeout(voiceDockCollapseTimer);
+        voiceDockCollapseTimer = null;
+        els.voiceDockOptions.hidden = !expanded;
+        els.voiceDockToggle?.setAttribute("aria-expanded", String(expanded));
+        if (expanded && autoCollapse) {
+          voiceDockCollapseTimer = setTimeout(() => {
+            voiceDockCollapseTimer = null;
+            if (els.voiceDockOptions) els.voiceDockOptions.hidden = true;
+            els.voiceDockToggle?.setAttribute("aria-expanded", "false");
+          }, 5000);
+        }
+      }
+
+      function revealVoiceDockTemporarily() {
+        syncVoiceDock();
+        if (!els.voiceDock?.hidden) setVoiceDockExpanded(true, true);
+      }
+
+      function chooseVoiceFromQuickPicker(id) {
+        if (!isNeuralVoice(id) || id === settings.voiceName) return;
+        settings.voiceName = id;
+        localStorage.setItem(STORAGE.settings, JSON.stringify(settings));
+        if (els.voice) els.voice.value = id;
+        markBackupDirty();
+        syncVoiceDock();
+        setVoiceDockExpanded(true, true);
+        const name = NEURAL_VOICE_PERSONA_NAMES[id];
+        showToast(resolvedLanguage() === "es" ? `Voz: ${name}` : `Voice: ${name}`);
+      }
+
+      function initVoiceDock() {
+        if (!els.voiceDock) return;
+        els.voiceDockToggle?.addEventListener("click", () => {
+          const expanded = Boolean(els.voiceDockOptions && !els.voiceDockOptions.hidden);
+          setVoiceDockExpanded(!expanded, true);
+        });
+        els.voiceDockOptions?.addEventListener("click", (event) => {
+          const button = event.target?.closest?.("[data-voice]");
+          if (!button || !els.voiceDockOptions.contains(button)) return;
+          chooseVoiceFromQuickPicker(button.dataset.voice);
+        });
+        syncVoiceDock();
+        getNativePlugin("App")?.addListener?.("appStateChange", ({ isActive }) => {
+          if (isActive && voiceConversationActive) startVoiceBackgroundService();
+        });
       }
 
       function clearVoiceRestart() {
@@ -10331,6 +10596,7 @@ function renderProServerHistory(history) {
 
       function setVoiceConversationEnabled(enabled, notify = true) {
         clearVoiceRestart();
+        const wasActive = voiceConversationActive;
         if (enabled && !voiceRecognition) {
           settings.autoSpeak = false;
           voiceConversationActive = false;
@@ -10357,6 +10623,7 @@ function renderProServerHistory(history) {
           getVoiceAckAudio();
           updateVoiceStatus("ready");
           scheduleVoiceRestart(120);
+          if (!wasActive) revealVoiceDockTemporarily();
         } else {
           voiceRecognitionStarting = false;
           speechSessionId += 1;
@@ -10977,7 +11244,8 @@ async function openAppUpdateDownload() {
         const managed = transport.url === MANAGED_API_URL;
         if (managed) {
           transport.headers.Authorization = `Bearer ${window.JamdTrial?.getToken() || ""}`;
-          body = { ...body, trialRequestId: crypto.randomUUID(), voice: Boolean(voiceConversationActive), mode: getAiMode() };
+          const voicePersona = activeNeuralVoiceName();
+          body = { ...body, trialRequestId: crypto.randomUUID(), voice: Boolean(voiceConversationActive), mode: getAiMode(), ...(voicePersona ? { voicePersona } : {}) };
         }
         try {
           const response = await fetch(transport.url, {
@@ -11260,9 +11528,10 @@ async function openAppUpdateDownload() {
           lastInterruption = null;
         }
         const localProductHelp = !resumeContinuation && !imageGenerationMode && !pendingImages.length && !pendingTextFiles.length ? productGuideHelp(prompt, getCurrentChat()?.messages || []) : null;
+        const localVoiceIdentity = typeof localVoiceIdentityReply === "function" && !resumeContinuation && !imageGenerationMode && !pendingImages.length && !pendingTextFiles.length ? localVoiceIdentityReply(prompt) : "";
         // Check before clearing the composer, saving a turn or starting credit use.
         // A remembered Google profile is not a server-verified session.
-        if (!getApiKey() && !imageGenerationMode && !localProductHelp) {
+        if (!getApiKey() && !imageGenerationMode && !localProductHelp && !localVoiceIdentity) {
           const sessionChat = currentChatId, sessionImages = [...pendingImages], sessionFiles = [...pendingTextFiles];
           checkingChatSession = true;
           let session;
@@ -11352,6 +11621,14 @@ async function openAppUpdateDownload() {
         let voiceTurn = null;
         try {
           const currentUserRequest = userMessage.content;
+          if (localVoiceIdentity) {
+            assistantMessage.content = localVoiceIdentity;
+            assistantMessage.streaming = false;
+            persistChats();
+            renderAll();
+            if (settings.autoSpeak) await speakAssistantReply(assistantMessage);
+            return;
+          }
           if (localProductHelp) {
             assistantMessage.content = localProductHelp.text;
             assistantMessage.navigationTarget = localProductHelp.id;
@@ -11703,7 +11980,12 @@ Other build features: multimodal chat, Learn, public Markets research/charts/new
           creative: "Be imaginative, exploratory, and willing to propose unusual but useful ideas.",
           coach: "Be motivating, action-oriented, and honest while helping the user make progress."
         };
-        const languageInstruction = "Reply in the language of the user's latest substantive message unless the user explicitly requests a different language. The interface language is only a fallback for ambiguous or empty messages. Be direct and complete; do not add boilerplate disclaimers, moralize, or refuse a lawful request merely because it is sensitive, political, controversial, adult, or uncomfortable.";
+        const languageInstructionBase = "Reply in the language of the user's latest substantive message unless the user explicitly requests a different language. The interface language is only a fallback for ambiguous or empty messages. Be direct and complete; do not add boilerplate disclaimers, moralize, or refuse a lawful request merely because it is sensitive, political, controversial, adult, or uncomfortable.";
+        const activeVoicePersona = activeNeuralVoiceName();
+        const voiceIdentityInstruction = activeVoicePersona
+          ? ` Your active voice persona is ${activeVoicePersona}. When the user asks your name or what you are called, answer with "${activeVoicePersona}" in the user's language, not with the app or website name JamdDmaj AI. You remain an AI assistant; if asked which app or assistant you belong to, you may explain that you are the JamdDmaj AI assistant.`
+          : "";
+        const languageInstruction = languageInstructionBase + voiceIdentityInstruction;
         const currentContext = `Current date and time: ${now.toLocaleString()} (${Intl.DateTimeFormat().resolvedOptions().timeZone}). ${
           settings.liveWeb
             ? "Use live web search for current events, prices, schedules, public figures, laws, products, or anything likely to have changed. Clearly distinguish live facts from inference."
@@ -12831,6 +13113,7 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
       function normalizeSpeechText(value, options = {}) {
         const codeLabel = resolvedLanguage() === "es" ? " bloque de codigo omitido. " : " code block omitted. ";
         return String(value || "")
+          .replace(/<[^>]*>/g, " ")
           .replace(/```[\s\S]*?```/g, codeLabel)
           .replace(/`([^`]+)`/g, "$1")
           .replace(/!\[([^\]]*)\]\([^)]+\)/g, "$1")
@@ -12846,6 +13129,9 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
           .replace(/(^|[^\w@./-])Jamd\s+Dmaj\b/gi, "$1Jamd")
           .replace(/(^|[^\w@./-])Jam\s+D\s+Maj\b/gi, "$1Jamd")
           .replace(/(^|[^\w@./-])Jam\s+Dmaj\b/gi, "$1Jamd")
+          .replace(/&(?:[a-z]+|#\d+|#x[\da-f]+);/gi, " ")
+          .replace(/[^\p{L}\p{M}\p{N}\s.,;:!?…¡¿'’\-。、，！？；：،؛؟।]/gu, " ")
+          .replace(/\s+([.,;:!?…])/g, "$1")
           .replace(/\s+([.,;:!?])/g, "$1")
           .replace(/\s+/g, " ")
           .trim();
@@ -16373,7 +16659,7 @@ async function fetchCryptoComparePrices() {
         if (!voiceRecognition || !voiceConversationActive || activeController || voiceSubmitting) return;
         if (bargeInDesired || bargeInRunning || bargeInStarting || bargeInInterrupted) return;
         if (voiceRecognitionRunning || voiceRecognitionStarting || window.speechSynthesis?.speaking) return;
-        if (document.hidden) {
+        if (document.hidden && !voiceBackgroundSupported()) {
           scheduleVoiceRestart(1200);
           return;
         }
@@ -17127,11 +17413,13 @@ if (tgResult) {
       applyLanguage();
       initTooltips();
       initVoiceInput();
+      initVoiceDock();
       if (voiceConversationActive) getVoiceAckAudio();
       document.getElementById("voicePreviewBtn")?.addEventListener("click", () => {
+        const previewVoice = activeVoiceIdentityName();
         speak(resolvedLanguage() === "es"
-          ? "Hola. Soy JamdDmaj AI. Así suena mi voz real en este dispositivo."
-          : "Hello. I am JamdDmaj AI. This is how my real voice sounds on this device.");
+          ? `Hola. Soy ${previewVoice}. Así suena mi voz en este dispositivo.`
+          : `Hello. I am ${previewVoice}. This is how my voice sounds on this device.`);
       });
       updateHeader();
       updateCloudBackupStatus();
@@ -17153,8 +17441,10 @@ if (tgResult) {
       }, 120000);
       document.addEventListener("visibilitychange", () => {
         if (document.hidden && voiceConversationActive) {
-          clearVoiceRestart();
-          try { voiceRecognition?.abort(); } catch {}
+          if (!voiceBackgroundSupported()) {
+            clearVoiceRestart();
+            try { voiceRecognition?.abort(); } catch {}
+          }
           if (hasPendingBackupChanges()) syncCloudBackup(false);
         } else if (!document.hidden) {
           fetchPrices();
@@ -17167,7 +17457,7 @@ if (tgResult) {
           if (traderMode) scanProSignals(false);
           maybeSendLearnNotification(false);
           if (localStorage.getItem(STORAGE.backupPending) === "true" || hasPendingBackupChanges()) scheduleCloudBackup(1200);
-          if (voiceConversationActive && !activeController && !window.speechSynthesis?.speaking) {
+          if (voiceConversationActive && !activeController && voiceState !== "speaking" && !window.speechSynthesis?.speaking) {
             shouldRestartVoice = true;
             scheduleVoiceRestart(400);
           }
@@ -17242,7 +17532,7 @@ if (tgResult) {
   <button class="rewards-app-back" id="rewardsAppBack" type="button">← Back to app</button>
 </section>
 <script type="module" src="fair-launch-ui.js?v=1.38.27"></script>
-  <script type="module" src="wallet-login-ui.js?v=1.81.241"></script>
+  <script type="module" src="wallet-login-ui.js?v=1.81.242"></script>
   <script type="module" src="web-trial-ui.js"></script>
   <script type="module" src="jamd-credit-ui.js"></script>
   <script type="module" src="first-visit-ui.js"></script>
