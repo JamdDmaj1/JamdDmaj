@@ -5254,6 +5254,14 @@
           <input id="autoSpeakInput" type="checkbox">
           Voice mode: enable dictation and read AI responses aloud
         </label>
+        <label class="check-row" title="Start speaking before the answer finishes. Faster, but may pause between chunks on some devices.">
+          <input id="voiceStreamingInput" type="checkbox">
+          Immediate voice (stream answers while they are generated)
+        </label>
+        <label class="check-row" title="Let the microphone listen while Jamd speaks so you can interrupt by voice. Leave this off if speech pauses on your device; tap the microphone to interrupt manually.">
+          <input id="voiceBargeInInput" type="checkbox">
+          Hands-free interruption (microphone listens while Jamd speaks)
+        </label>
         <label class="check-row">
           <input id="liveWebInput" type="checkbox">
           Use paid live web search when current information may be needed
@@ -5514,7 +5522,7 @@
       const MOBILE_OAUTH_URL = "jamddmaj://oauth";
       const MOBILE_GOOGLE_URL = "jamddmaj://google";
       const MOBILE_REWARDS_URL = "jamddmaj://rewards";
-      let APP_VERSION = "1.81.240";
+      let APP_VERSION = "1.81.241";
       const GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/JamdDmaj1/JamdDmaj/releases/latest";
       const DEFAULT_APK_URL = "https://github.com/JamdDmaj1/JamdDmaj/releases/latest/download/JamdDmaj-AI.apk";
       const BACKUP_API_URL = `${WEB_APP_URL}api/backup`;
@@ -5530,22 +5538,22 @@
         normal: {
           en: {
             title: "What's new in JamdDmaj AI",
-            intro: "AI research and voice refinements.",
+            intro: "Voice playback stability update.",
             button: "Got it",
             items: [
-              ["Live, cited answers", "AI draws on multiple news feeds, Wikipedia, structured weather data and pages you share, with sources and retrieval time. Detailed answers read direct pages and ask cleaner follow-up searches."],
-              ["Natural voices", "Choose Ava, Andrew, Emma or Brian, use a faster style, and set the voice language separately. Spoken answers follow the language of the conversation."],
-              ["Faster and more capable", "The free model lane favors healthy, faster models, handles images, answers in your language and uses deeper reasoning in detailed mode with fewer blanket refusals."]
+              ["Continuous voice replies", "Jamd now waits for the full answer and plays it in one continuous audio pass. Listen no longer stops at 3,500 characters and preloads the next audio chunk."],
+              ["Interrupt on your terms", "The microphone no longer listens while Jamd speaks by default, avoiding audio cutouts on devices that pause media during speech recognition. Tap the microphone to interrupt, or enable Hands-free interruption in Settings."],
+              ["Speed is still an option", "Immediate voice (streaming) remains available in Settings for lower-latency speech; it may pause between chunks on some devices."]
             ]
           },
           es: {
             title: "Novedades de JamdDmaj AI",
-            intro: "Refinamientos de investigación y voz de la IA.",
+            intro: "Actualización de estabilidad de reproducción de voz.",
             button: "Entendido",
             items: [
-              ["Respuestas en vivo con fuentes", "La IA combina varias fuentes de noticias, Wikipedia, datos estructurados del clima y páginas que compartas, con fuentes y hora de consulta. Las respuestas detalladas leen páginas directas y hacen búsquedas más precisas."],
-              ["Voces más naturales", "Elige Ava, Andrew, Emma o Brian, usa un estilo más rápido y ajusta el idioma de la voz por separado. Las respuestas habladas siguen el idioma de la conversación."],
-              ["Más rápida y más capaz", "El acceso gratuito prioriza modelos sanos y veloces, entiende imágenes, responde en tu idioma y usa razonamiento profundo en el modo detallado, con menos negativas genéricas."]
+              ["Respuestas de voz continuas", "Jamd ahora espera a que termine la respuesta y la reproduce en una sola pasada continua. Escuchar ya no se corta a los 3500 caracteres y precarga el siguiente fragmento de audio."],
+              ["Interrumpe a tu manera", "Por defecto el micrófono ya no escucha mientras Jamd habla, para evitar cortes en equipos que pausan el audio durante el reconocimiento de voz. Toca el micrófono para interrumpir o activa Hands-free interruption en Ajustes."],
+              ["La velocidad sigue disponible", "Immediate voice (streaming) sigue disponible en Ajustes para una respuesta con menos latencia; puede hacer pausas entre fragmentos en algunos equipos."]
             ]
           }
         },
@@ -6473,6 +6481,8 @@
         systemPrompt: "You are JamdDmaj AI, a clear, capable, and friendly assistant. Be accurate, concise, and say when you are uncertain.",
         rememberKey: false,
         autoSpeak: false,
+        voiceStreaming: false,
+        voiceBargeIn: false,
         liveWeb: false,
         allowPaidImages: false,
         language: "en",
@@ -6761,6 +6771,8 @@
         imageModel: document.getElementById("imageModelInput"),
         systemPrompt: document.getElementById("systemPromptInput"),
         autoSpeak: document.getElementById("autoSpeakInput"),
+        voiceStreaming: document.getElementById("voiceStreamingInput"),
+        voiceBargeIn: document.getElementById("voiceBargeInInput"),
         liveWeb: document.getElementById("liveWebInput"),
         allowPaidImages: document.getElementById("allowImagesInput"),
         language: document.getElementById("languageInput"),
@@ -6843,6 +6855,8 @@
       settings.language = "en";
       if (!settings.voiceName) settings.voiceName = "jamd:ava";
       if (!settings.speechLanguage) settings.speechLanguage = "auto";
+      if (typeof settings.voiceStreaming !== "boolean") settings.voiceStreaming = false;
+      if (typeof settings.voiceBargeIn !== "boolean") settings.voiceBargeIn = false;
       if (localStorage.getItem(STORAGE.costProfile) !== "3") {
         settings.chatModel = DEFAULT_SETTINGS.chatModel;
         settings.liveWeb = false;
@@ -10220,13 +10234,16 @@ function renderProServerHistory(history) {
 
       function voiceStatusCopy(state) {
         const spanish = resolvedLanguage() === "es";
+        const interruptHint = settings.voiceBargeIn
+          ? (spanish ? "Habla encima para interrumpir." : "Speak over the assistant to interrupt.")
+          : (spanish ? "Toca el micrófono para interrumpir." : "Tap the microphone to interrupt.");
         const copy = spanish
           ? {
               off: "Modo de voz apagado",
               ready: "Voz activa. Preparando el microfono...",
               listening: "Escuchando. Habla con naturalidad.",
               thinking: "Te escuche. JamdDmaj AI esta pensando...",
-              speaking: "Ava esta hablando. Habla encima para interrumpir.",
+              speaking: `Jamd está hablando. ${interruptHint}`,
               reconnecting: "Voz activa. Volviendo a escuchar...",
               error: "No se pudo usar el microfono.",
               unsupported: "Este navegador no admite conversaciones por voz."
@@ -10236,7 +10253,7 @@ function renderProServerHistory(history) {
               ready: "Voice is on. Preparing the microphone...",
               listening: "Listening. Speak naturally.",
               thinking: "I heard you. JamdDmaj AI is thinking...",
-              speaking: "Jamd is speaking. Speak over the assistant to interrupt.",
+              speaking: `Jamd is speaking. ${interruptHint}`,
               reconnecting: "Voice is on. Listening again...",
               error: "The microphone could not be used.",
               unsupported: "This browser does not support voice conversations."
@@ -11356,7 +11373,7 @@ async function openAppUpdateDownload() {
             ? buildDirectLiveAnswer(latestFreeLiveLookup)
             : "";
           if (directLiveAnswer) {
-            if (settings.autoSpeak && voiceConversationActive && isNeuralVoice(settings.voiceName)) {
+            if (settings.voiceStreaming && settings.autoSpeak && voiceConversationActive && isNeuralVoice(settings.voiceName)) {
               voiceTurn = createVoiceStream();
             }
             await revealAnswerText(directLiveAnswer, part => {
@@ -11372,7 +11389,7 @@ async function openAppUpdateDownload() {
             if (voiceTurn) {
               voiceTurn.finish();
               if (voiceTurn.state.failed) await speak(assistantMessage.content, { message: assistantMessage });
-            } else if (settings.autoSpeak) await speak(assistantMessage.content, { message: assistantMessage });
+            } else if (settings.autoSpeak) await speakAssistantReply(assistantMessage);
             return;
           }
           const apiMessages = buildApiMessages(chat.messages, freeLiveContext);
@@ -11393,7 +11410,7 @@ async function openAppUpdateDownload() {
           if (!response.ok) throw new Error(await readApiError(response));
           if (!response.body) throw new Error("This browser did not provide a response stream.");
 
-          if (settings.autoSpeak && voiceConversationActive && isNeuralVoice(settings.voiceName)) {
+          if (settings.voiceStreaming && settings.autoSpeak && voiceConversationActive && isNeuralVoice(settings.voiceName)) {
             voiceTurn = createVoiceStream();
           }
           await consumeStream(response.body, (token) => {
@@ -11409,7 +11426,7 @@ async function openAppUpdateDownload() {
             voiceTurn = null;
             assistantMessage.content = "";
             updateLastMessage(assistantMessage);
-            const retryVoice = settings.autoSpeak && voiceConversationActive && isNeuralVoice(settings.voiceName);
+            const retryVoice = settings.voiceStreaming && settings.autoSpeak && voiceConversationActive && isNeuralVoice(settings.voiceName);
             assistantMessage.content = await retryEmptyChatResponse(apiMessages, retryVoice ? {
               onAttemptStart: () => {
                 voiceTurn = createVoiceStream();
@@ -11436,7 +11453,7 @@ async function openAppUpdateDownload() {
           if (voiceTurn) {
             voiceTurn.finish();
             if (voiceTurn.state.failed) await speak(assistantMessage.content, { message: assistantMessage });
-          } else if (settings.autoSpeak) await speak(assistantMessage.content, { message: assistantMessage });
+          } else if (settings.autoSpeak) await speakAssistantReply(assistantMessage);
         } catch (error) {
           if (voiceTurn) {
             const interrupted = bargeInInterrupted;
@@ -12349,16 +12366,24 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
       async function speakWithNeural(value, spokenLocale) {
         const sessionId = ++speechSessionId;
         stopNeuralSpeech();
-        const clean = normalizeSpeechText(value).slice(0, 3500);
-        const chunks = splitSpeechChunks(clean, 1000);
+        const clean = normalizeSpeechText(value);
+        const chunks = splitSpeechChunks(clean, 2800);
         if (!chunks.length) return true;
         updateVoiceStatus("speaking");
+        const startFetch = (index) => {
+          if (index >= chunks.length) return null;
+          const promise = fetchNeuralAudioBlob(chunks[index], sessionId, spokenLocale);
+          promise.catch(() => {});
+          return promise;
+        };
+        let nextFetch = startFetch(0);
         try {
-          for (const chunk of chunks) {
+          for (let index = 0; index < chunks.length; index += 1) {
             if (sessionId !== speechSessionId) return true;
-            const blob = await fetchNeuralAudioBlob(chunk, sessionId, spokenLocale);
+            const blob = await nextFetch;
             if (sessionId !== speechSessionId) return true;
-            await playNeuralAudioBlob(blob, chunk);
+            nextFetch = startFetch(index + 1);
+            await playNeuralAudioBlob(blob, chunks[index]);
           }
           if (sessionId !== speechSessionId) return true;
           finishVoicePlayback();
@@ -12375,7 +12400,13 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
         while (state.buffer.trim()) {
           let cut = -1;
           if (final) {
-            cut = state.buffer.length;
+            if (state.buffer.length > 2800) {
+              const slice = state.buffer.slice(0, 2800);
+              const space = slice.lastIndexOf(" ");
+              cut = space >= 35 ? space : 2800;
+            } else {
+              cut = state.buffer.length;
+            }
           } else {
             const sentence = /[.!?…](?=\s|$)/.exec(state.buffer);
             if (sentence && sentence.index >= 4) {
@@ -12393,7 +12424,7 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
           const segment = state.buffer.slice(0, cut).trim();
           state.buffer = state.buffer.slice(cut).replace(/^\s+/, "");
           if (segment) state.queue.push(segment);
-          if (final) break;
+          if (final && !state.buffer.trim()) break;
         }
       }
 
@@ -12596,6 +12627,15 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
         for (const state of [...activeVoiceStreams]) cancelVoiceStream(state, stopAudio);
       }
 
+      async function speakAssistantReply(message) {
+        const pending = speak(message.content, { message });
+        if (voiceConversationActive && isNeuralVoice(settings.voiceName)) {
+          pending.catch(() => {});
+          return;
+        }
+        await pending;
+      }
+
       async function speak(value, options = {}) {
         const spokenLocale = speechLanguageCode();
         cancelActiveVoiceStreams(true);
@@ -12603,14 +12643,14 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
         if (isNeuralVoice(settings.voiceName)) {
           resetSpeechTracking({
             message: options.message || currentAssistantMessageForSpeech(),
-            fullSpeech: options.fullSpeech || normalizeSpeechText(value).slice(0, 3500),
+            fullSpeech: options.fullSpeech || normalizeSpeechText(value),
             spokenPrefix: options.spokenPrefix || "",
             tracked: true
           });
         } else {
           resetSpeechTracking({ message: options.message || currentAssistantMessageForSpeech(), tracked: false });
         }
-        activeAssistantSpeechText = normalizeSpeechText(value).slice(0, 3500);
+        activeAssistantSpeechText = normalizeSpeechText(value);
         if (voiceConversationActive) startBargeInListening();
         if (isNeuralVoice(settings.voiceName)) {
           const played = await speakWithNeural(value, spokenLocale);
@@ -12640,7 +12680,7 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
         }
         const sessionId = ++speechSessionId;
         speechSynthesis.cancel();
-        const clean = normalizeSpeechText(value).slice(0, 3500);
+        const clean = normalizeSpeechText(value);
   const selected = speechSynthesis.getVoices().find((voice) => voice.name === settings.voiceName) || pickBestVoice(speechSynthesis.getVoices(), spokenLocale);
         const styles = {
           natural: { rate: 0.94, pitch: 1.02 },
@@ -12673,12 +12713,7 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
           utterance.pitch = expressive.pitch;
           utterance.volume = 1;
           utterance.onstart = () => {
-            updateVoiceStatus(
-              "speaking",
-              resolvedLanguage() === "es"
-                ? "Ava está hablando. Habla encima para interrumpir."
-                : "Jamd is speaking. Speak over the assistant to interrupt."
-            );
+            updateVoiceStatus("speaking");
           };
           utterance.onend = () => {
             index += 1;
@@ -12696,7 +12731,7 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
         const sessionId = ++speechSessionId;
         stopVoiceAck();
         await nativeTts.stop().catch(() => {});
-        const clean = normalizeSpeechText(value).slice(0, 3500);
+        const clean = normalizeSpeechText(value);
         const styles = {
           natural: { rate: 0.94, pitch: 1.02 },
           calm: { rate: 0.84, pitch: 0.96 },
@@ -12708,12 +12743,7 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
         const language = await getNativeSpeechLanguage(nativeTts);
   const nativeVoice = await getNativeVoiceIndex(nativeTts, language);
 
-        updateVoiceStatus(
-          "speaking",
-          resolvedLanguage() === "es"
-            ? "Ava está hablando. Habla encima para interrumpir."
-            : "Jamd is speaking. Speak over the assistant to interrupt."
-        );
+        updateVoiceStatus("speaking");
         for (const chunk of splitSpeechChunks(clean)) {
           if (sessionId !== speechSessionId) return;
           const expressive = getExpressiveSpeechStyle(chunk, baseStyle);
@@ -12771,7 +12801,21 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
           .match(/[^.!?¿¡]+[.!?¿¡]+|[^.!?¿¡]+$/g) || [String(value)];
         const chunks = [];
         let current = "";
-        sentences.forEach((sentence) => {
+        sentences.forEach((rawSentence) => {
+          let sentence = rawSentence.trim();
+          while (sentence.length > maxLength) {
+            if (current) {
+              chunks.push(current);
+              current = "";
+            }
+            const slice = sentence.slice(0, maxLength);
+            const space = slice.lastIndexOf(" ");
+            const cut = space >= 35 ? space : maxLength;
+            const piece = sentence.slice(0, cut).trim();
+            if (piece) chunks.push(piece);
+            sentence = sentence.slice(cut).trim();
+          }
+          if (!sentence) return;
           const next = `${current} ${sentence}`.trim();
           if (next.length > maxLength && current) {
             chunks.push(current);
@@ -13766,6 +13810,7 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
         [
           "languageInput", "personalityInput", "voiceInput", "voiceStyleInput",
           "responseLengthInput", "creativityInput", "systemPromptInput", "autoSpeakInput",
+          "voiceStreamingInput", "voiceBargeInInput",
           "liveWebInput", "allowImagesInput"
         ].forEach((id) => markControl(id, "ai"));
         [
@@ -13826,6 +13871,8 @@ function openSettings(focusSection = "") {
         els.imageModel.value = settings.imageModel;
         els.systemPrompt.value = settings.systemPrompt;
         els.autoSpeak.checked = settings.autoSpeak;
+        els.voiceStreaming.checked = Boolean(settings.voiceStreaming);
+        els.voiceBargeIn.checked = Boolean(settings.voiceBargeIn);
         els.liveWeb.checked = settings.liveWeb;
         els.allowPaidImages.checked = settings.allowPaidImages;
         els.language.value = settings.language;
@@ -13921,6 +13968,8 @@ function openSettings(focusSection = "") {
           systemPrompt: els.systemPrompt.value.trim() || DEFAULT_SETTINGS.systemPrompt,
           rememberKey: els.rememberKey.checked,
           autoSpeak: els.autoSpeak.checked,
+          voiceStreaming: els.voiceStreaming.checked,
+          voiceBargeIn: els.voiceBargeIn.checked,
           liveWeb: els.liveWeb.checked,
           allowPaidImages: els.allowPaidImages.checked,
           language: "en",
@@ -16230,7 +16279,7 @@ async function fetchCryptoComparePrices() {
       }
 
       function startBargeInListening() {
-        if (!voiceConversationActive || bargeInRunning || bargeInStarting) return;
+        if (!settings.voiceBargeIn || !voiceConversationActive || bargeInRunning || bargeInStarting) return;
         if (!nativeSpeechEngine && !voiceBargeRecognition) return;
         clearBargeInRestart();
         clearVoiceRestart();
@@ -17193,7 +17242,7 @@ if (tgResult) {
   <button class="rewards-app-back" id="rewardsAppBack" type="button">← Back to app</button>
 </section>
 <script type="module" src="fair-launch-ui.js?v=1.38.27"></script>
-  <script type="module" src="wallet-login-ui.js?v=1.81.240"></script>
+  <script type="module" src="wallet-login-ui.js?v=1.81.241"></script>
   <script type="module" src="web-trial-ui.js"></script>
   <script type="module" src="jamd-credit-ui.js"></script>
   <script type="module" src="first-visit-ui.js"></script>

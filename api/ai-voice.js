@@ -14,7 +14,7 @@ import {
 
 export const config = { maxDuration: 30, api: { bodyParser: false } };
 
-const MAX_BODY_BYTES = 12_000;
+const MAX_BODY_BYTES = 20_000;
 const MAX_INPUT_CHARS = 4_000;
 
 export default async function handler(req, res) {
