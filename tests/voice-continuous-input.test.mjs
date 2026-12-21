@@ -91,7 +91,8 @@ test("external speech is ignored unless the user calls the assistant", () => {
   assert.match(html, /function armVoiceFollowUp/);
   assert.match(html, /function voiceWakePhrasesForLanguage/);
   assert.match(html, /"hey assistant"/);
-  assert.match(html, /"the assistant", "an assistant", "assistant"/);
+  assert.match(html, /"the assistant", "an assistant", "a assistant"/);
+  assert.match(html, /"a assistant"/);
   assert.match(engine, /extractWakeCommandOnce\(command, false\)/);
   assert.match(html, /wrapper\.run\.wake/);
   assert.match(html, /wakeRequired: wakeEnabled/);
