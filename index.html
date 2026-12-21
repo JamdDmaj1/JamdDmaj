@@ -5620,7 +5620,7 @@
       const MOBILE_OAUTH_URL = "jamddmaj://oauth";
       const MOBILE_GOOGLE_URL = "jamddmaj://google";
       const MOBILE_REWARDS_URL = "jamddmaj://rewards";
-      let APP_VERSION = "1.81.242";
+      let APP_VERSION = "1.81.243";
       const GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/JamdDmaj1/JamdDmaj/releases/latest";
       const DEFAULT_APK_URL = "https://github.com/JamdDmaj1/JamdDmaj/releases/latest/download/JamdDmaj-AI.apk";
       const BACKUP_API_URL = `${WEB_APP_URL}api/backup`;
@@ -5636,24 +5636,24 @@
         normal: {
           en: {
             title: "What's new in JamdDmaj AI",
-            intro: "Voice identity, background voice and cleaner speech.",
+            intro: "Voice identity, background voice, cleaner speech and steadier hands-free interruption.",
             button: "Got it",
             items: [
               ["A voice with a name", "When asked its name, Jamd now answers with the active voice: Ava, Andrew, Emma or Brian. The app itself remains JamdDmaj AI."],
               ["Voice mode in the background", "On Android, voice mode keeps listening and speaking while the app is in the background, until you end it. A persistent notification lets you return to turn it off."],
-              ["Interrupt while Jamd speaks", "Hands-free interruption is enabled again by default and now runs with the foreground voice service. You can still turn it off in Settings if your device cuts audio."],
+              ["Stable hands-free interruption", "While Jamd speaks, Android now checks for your voice with echo-cancelled monitoring instead of opening the system speech recognizer every second. The microphone stays steady and Jamd no longer pauses its own audio. Say something to stop the answer and start listening."],
               ["Quick voice switcher", "When voice mode starts, the available voices appear for a few seconds and collapse into a small pill. Tap it whenever you want to switch voices."],
               ["No symbols read aloud", "Spoken replies skip emojis, markdown, HTML and decorative symbols, and read web links as the word link while keeping punctuation and accents."]
             ]
           },
           es: {
             title: "Novedades de JamdDmaj AI",
-            intro: "Identidad de voz, voz en segundo plano y voz más limpia.",
+            intro: "Identidad de voz, voz en segundo plano, voz más limpia e interrupción manos libres más estable.",
             button: "Entendido",
             items: [
               ["Una voz con nombre propio", "Cuando le preguntas cómo se llama, Jamd ahora responde con la voz activa: Ava, Andrew, Emma o Brian. La app sigue siendo JamdDmaj AI."],
               ["Modo voz en segundo plano", "En Android, el modo voz sigue escuchando y hablando aunque la app esté en segundo plano, hasta que lo termines. Una notificación persistente te permite volver para apagarlo."],
-              ["Interrumpe mientras Jamd habla", "La interrupción manos libres vuelve a estar activa por defecto y ahora funciona con el servicio de voz en primer plano. Puedes desactivarla en Ajustes si tu equipo corta el audio."],
+              ["Interrupción manos libres estable", "Mientras Jamd habla, Android ahora detecta tu voz con un monitor con cancelación de eco en lugar de abrir el reconocedor del sistema cada segundo. El micrófono permanece estable y Jamd ya no pausa su propio audio. Habla para detener la respuesta y empezar a escuchar."],
               ["Selector rápido de voz", "Al activar el modo voz, las voces disponibles aparecen unos segundos y se minimizan en una pequeña píldora. Tócala cuando quieras para cambiar de voz."],
               ["Sin símbolos leídos en voz alta", "Las respuestas habladas omiten emojis, markdown, HTML y símbolos decorativos, y leen los enlaces web como la palabra link, conservando la puntuación y los acentos."]
             ]
@@ -7065,6 +7065,12 @@
       let neuralSpeechAbort = null;
       let neuralSpeechResolve = null;
       let nativeSpeechEngine = null;
+      let voiceMonitorPlugin = null;
+      let voiceMonitorAvailable = false;
+      let voiceMonitorReady = false;
+      let voiceMonitorPlaybackWanted = false;
+      let voiceMonitorMarkerSent = false;
+      let voiceMonitorGeneration = 0;
       let voiceBargeRecognition = null;
       let bargeInRunning = false;
       let bargeInStarting = false;
@@ -12626,6 +12632,7 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
           activeNeuralAudio = audio;
           activeSpeechCurrentSegment = normalizeSpeechText(speechText || "");
           neuralVoicePlaying = true;
+          markNativeVoiceMonitorPlaybackStarted();
           let settled = false;
           const finish = (error, completed = false) => {
             if (settled) return;
@@ -13006,6 +13013,7 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
         };
 
         updateVoiceStatus("speaking");
+        markNativeVoiceMonitorPlaybackStarted();
         speakNext();
       }
 
@@ -13023,9 +13031,10 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
         };
         const baseStyle = styles[settings.voiceStyle] || styles.natural;
         const language = await getNativeSpeechLanguage(nativeTts);
-  const nativeVoice = await getNativeVoiceIndex(nativeTts, language);
+        const nativeVoice = await getNativeVoiceIndex(nativeTts, language);
 
         updateVoiceStatus("speaking");
+        markNativeVoiceMonitorPlaybackStarted();
         for (const chunk of splitSpeechChunks(clean)) {
           if (sessionId !== speechSessionId) return;
           const expressive = getExpressiveSpeechStyle(chunk, baseStyle);
@@ -16079,6 +16088,23 @@ async function fetchCryptoComparePrices() {
       function initVoiceInput() {
         const nativeSpeech = isNativeApp() ? getNativePlugin("SpeechRecognition") : null;
         nativeSpeechEngine = nativeSpeech;
+        const nativeVoiceMonitor = isNativeApp() ? getNativePlugin("VoiceBackground") : null;
+        const supportsVoiceMonitor = Boolean(
+          nativeVoiceMonitor
+            && typeof nativeVoiceMonitor.startVoiceBargeMonitor === "function"
+            && typeof nativeVoiceMonitor.stopVoiceBargeMonitor === "function"
+            && typeof nativeVoiceMonitor.markVoiceBargePlaybackStarted === "function"
+            && typeof nativeVoiceMonitor.addListener === "function"
+        );
+        voiceMonitorPlugin = supportsVoiceMonitor ? nativeVoiceMonitor : null;
+        voiceMonitorAvailable = supportsVoiceMonitor;
+        if (supportsVoiceMonitor) {
+          try {
+            Promise.resolve(nativeVoiceMonitor.addListener("speechDetected", (event) => {
+              handleNativeVoiceMonitorSpeech(event);
+            })).catch(() => {});
+          } catch {}
+        }
         let VoiceRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (nativeSpeech) {
           VoiceRecognition = class {
@@ -16148,12 +16174,14 @@ async function fetchCryptoComparePrices() {
             // already emitted listeningState=stopped. Accept it while the barge-in
             // session is still desired so short interruptions are not lost.
             if (!bargeInDesired) return;
+            if (voiceMonitorAvailable) return;
             const transcript = String(data?.matches?.[0] || "").trim();
             armBargeInWatchdog();
             if (transcript) handleBargeInTranscript(transcript, bargeInSessionEnded);
           }).catch(() => {});
           nativeSpeech.addListener("listeningState", (data) => {
             if (data?.status !== "stopped" || !bargeInDesired) return;
+            if (voiceMonitorAvailable) return;
             bargeInRunning = false;
             bargeInSessionEnded = true;
             clearBargeInWatchdog();
@@ -16409,6 +16437,15 @@ async function fetchCryptoComparePrices() {
 
       function stopBargeInListening(reset = true) {
         bargeInDesired = false;
+        voiceMonitorReady = false;
+        voiceMonitorPlaybackWanted = false;
+        voiceMonitorMarkerSent = false;
+        voiceMonitorGeneration += 1;
+        if (voiceMonitorAvailable) {
+          try {
+            Promise.resolve(voiceMonitorPlugin.stopVoiceBargeMonitor()).catch(() => {});
+          } catch {}
+        }
         clearBargeInRestart();
         clearBargeInWatchdog();
         clearBargeInFinalize();
@@ -16566,12 +16603,18 @@ async function fetchCryptoComparePrices() {
 
       function startBargeInListening() {
         if (!settings.voiceBargeIn || !voiceConversationActive || bargeInRunning || bargeInStarting) return;
-        if (!nativeSpeechEngine && !voiceBargeRecognition) return;
+        if (!nativeSpeechEngine && !voiceBargeRecognition && !voiceMonitorAvailable) return;
+        const newBargeInSession = !bargeInDesired;
         clearBargeInRestart();
         clearVoiceRestart();
         bargeInDesired = true;
         bargeInInterrupted = false;
         bargeInTranscript = "";
+        if (newBargeInSession) {
+          voiceMonitorReady = false;
+          voiceMonitorPlaybackWanted = false;
+          voiceMonitorMarkerSent = false;
+        }
         if (voiceRecognitionRunning || voiceRecognitionStarting) {
           try { voiceRecognition?.abort(); } catch {}
           voiceRecognitionRunning = false;
@@ -16580,6 +16623,10 @@ async function fetchCryptoComparePrices() {
             bargeInRestartTimer = null;
             startBargeInListening();
           }, 180);
+          return;
+        }
+        if (voiceMonitorAvailable) {
+          void startNativeVoiceMonitorBargeIn();
           return;
         }
         if (nativeSpeechEngine) {
@@ -16600,6 +16647,61 @@ async function fetchCryptoComparePrices() {
         } catch {
           bargeInStarting = false;
           bargeInDesired = false;
+        }
+      }
+
+      function handleNativeVoiceMonitorSpeech(event) {
+        if (!voiceMonitorAvailable || !bargeInDesired || !voiceConversationActive) return;
+        if (Number(event?.generation) !== voiceMonitorGeneration) return;
+        if (!bargeInRunning || bargeInInterrupted) return;
+        if (voiceState !== "speaking" && !neuralVoicePlaying && !activeAssistantSpeechText) return;
+        try {
+          navigator.vibrate?.(18);
+        } catch {}
+        interruptSpokenReply();
+      }
+
+      function markNativeVoiceMonitorPlaybackStarted() {
+        if (!voiceMonitorAvailable || !bargeInDesired) return;
+        voiceMonitorPlaybackWanted = true;
+        if (!voiceMonitorReady || voiceMonitorMarkerSent) return;
+        voiceMonitorMarkerSent = true;
+        try {
+          Promise.resolve(voiceMonitorPlugin.markVoiceBargePlaybackStarted({
+            generation: voiceMonitorGeneration
+          })).catch(() => {
+            voiceMonitorMarkerSent = false;
+          });
+        } catch {
+          voiceMonitorMarkerSent = false;
+        }
+      }
+
+      async function startNativeVoiceMonitorBargeIn() {
+        if (!voiceMonitorAvailable || !bargeInDesired || bargeInRunning || bargeInStarting) return;
+        const generation = ++voiceMonitorGeneration;
+        voiceMonitorReady = false;
+        bargeInStarting = true;
+        bargeInRunning = true;
+        try {
+          const result = await voiceMonitorPlugin.startVoiceBargeMonitor({ generation });
+          if (!bargeInDesired || generation !== voiceMonitorGeneration) {
+            await Promise.resolve(voiceMonitorPlugin.stopVoiceBargeMonitor()).catch(() => {});
+            bargeInRunning = false;
+            return;
+          }
+          if (result?.started === false) {
+            bargeInRunning = false;
+            bargeInDesired = false;
+            return;
+          }
+          voiceMonitorReady = true;
+          if (voiceMonitorPlaybackWanted) markNativeVoiceMonitorPlaybackStarted();
+        } catch {
+          bargeInRunning = false;
+          bargeInDesired = false;
+        } finally {
+          bargeInStarting = false;
         }
       }
 
@@ -17532,7 +17634,7 @@ if (tgResult) {
   <button class="rewards-app-back" id="rewardsAppBack" type="button">← Back to app</button>
 </section>
 <script type="module" src="fair-launch-ui.js?v=1.38.27"></script>
-  <script type="module" src="wallet-login-ui.js?v=1.81.242"></script>
+  <script type="module" src="wallet-login-ui.js?v=1.81.243"></script>
   <script type="module" src="web-trial-ui.js"></script>
   <script type="module" src="jamd-credit-ui.js"></script>
   <script type="module" src="first-visit-ui.js"></script>

@@ -10,6 +10,7 @@ const manifest = readFileSync(new URL("../android/app/src/main/AndroidManifest.x
 const mainActivity = readFileSync(new URL("../android/app/src/main/java/com/jamddmaj/ai/MainActivity.java", import.meta.url), "utf8");
 const voicePlugin = readFileSync(new URL("../android/app/src/main/java/com/jamddmaj/ai/VoiceBackgroundPlugin.java", import.meta.url), "utf8");
 const voiceService = readFileSync(new URL("../android/app/src/main/java/com/jamddmaj/ai/VoiceBackgroundService.java", import.meta.url), "utf8");
+const voiceMonitor = readFileSync(new URL("../android/app/src/main/java/com/jamddmaj/ai/VoiceSpeechMonitor.java", import.meta.url), "utf8");
 
 function extract(startMarker, endMarker) {
   const start = html.indexOf(startMarker);
@@ -104,6 +105,27 @@ test("voice mode starts and stops the Android foreground service with the conver
   assert.match(html, /Promise\.resolve\(plugin\.stop\(\)\)/);
   assert.match(html, /if \(!voiceConversationActive\) \{\s*\n\s*stopVoiceBackgroundService\(\);\s*\n\s*\} else if \(\["ready", "listening", "thinking", "speaking", "reconnecting"\]\.includes\(state\)\) \{\s*\n\s*startVoiceBackgroundService\(\);\s*\n\s*\}/);
   assert.match(html, /getNativePlugin\("App"\)\?\.addListener\?\.\("appStateChange"/);
+});
+
+test("hands-free interruption while speaking uses an echo-cancelled monitor instead of the system recognizer", () => {
+  assert.match(voicePlugin, /@PluginMethod\s*\n\s*public void startVoiceBargeMonitor\(PluginCall call\)/);
+  assert.match(voicePlugin, /@PluginMethod\s*\n\s*public void markVoiceBargePlaybackStarted\(PluginCall call\)/);
+  assert.match(voicePlugin, /@PluginMethod\s*\n\s*public void stopVoiceBargeMonitor\(PluginCall call\)/);
+  assert.match(voicePlugin, /notifyListeners\("speechDetected", data\)/);
+  assert.match(voiceMonitor, /new AudioRecord\(/);
+  assert.match(voiceMonitor, /MediaRecorder\.AudioSource\.VOICE_COMMUNICATION/);
+  assert.match(voiceMonitor, /AcousticEchoCanceler\.isAvailable\(\)/);
+  assert.match(voiceMonitor, /AcousticEchoCanceler\.create\(/);
+  assert.doesNotMatch(`${voicePlugin}\n${voiceMonitor}`, /requestAudioFocus/);
+  assert.match(html, /nativeVoiceMonitor\.addListener\("speechDetected"/);
+  assert.match(html, /if \(voiceMonitorAvailable\) \{\s*\n\s*void startNativeVoiceMonitorBargeIn\(\);/);
+  assert.match(html, /voiceMonitorPlugin\.startVoiceBargeMonitor\(\{ generation \}\)/);
+  assert.match(html, /voiceMonitorPlugin\.markVoiceBargePlaybackStarted\(\{/);
+  assert.match(html, /voiceMonitorPlugin\.stopVoiceBargeMonitor\(\)/);
+  assert.match(html, /neuralVoicePlaying = true;\s*\n\s*markNativeVoiceMonitorPlaybackStarted\(\);/);
+  assert.match(html, /updateVoiceStatus\("speaking"\);\s*\n\s*markNativeVoiceMonitorPlaybackStarted\(\);/);
+  assert.match(html, /if \(voiceMonitorAvailable\) return;/g);
+  assert.match(html, /function handleNativeVoiceMonitorSpeech\(event\) \{[\s\S]{0,500}?interruptSpokenReply\(\);/);
 });
 
 test("hands-free barge-in turns back on once for users who had the temporary opt-out", () => {
