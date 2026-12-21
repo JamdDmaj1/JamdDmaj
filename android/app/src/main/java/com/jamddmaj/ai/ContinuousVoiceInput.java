@@ -51,6 +51,7 @@ final class ContinuousVoiceInput {
     private static final int MAX_QUEUE_FRAMES = 25; // 500 ms of pre-roll at most
     private static final long START_WATCHDOG_MS = 7000L;
     private static final long FINALIZE_QUIET_MS = 1000L;
+    private static final long END_OF_SPEECH_FINALIZE_MS = 450L;
     private static final long WAKE_FOLLOWUP_MS = 8000L;
     private static final Pattern WORD_PATTERN = Pattern.compile("[\\p{L}\\p{N}']+");
 
@@ -79,6 +80,7 @@ final class ContinuousVoiceInput {
     private String[][] wakePhraseTokens = new String[0][];
     private long freeListenUntil;
     private boolean utteranceFollowUp;
+    private boolean endOfSpeechSeen;
 
     ContinuousVoiceInput(Context context, Listener listener) {
         this.context = context.getApplicationContext();
@@ -542,7 +544,7 @@ final class ContinuousVoiceInput {
         }
         long now = SystemClock.elapsedRealtime();
         boolean followUp = utteranceFollowUp || now <= freeListenUntil;
-        WakeMatch match = extractWakeCommand(transcript, !followUp);
+        WakeMatch match = extractWakeCommand(transcript, false);
         if (followUp) {
             utteranceFollowUp = false;
             if (match.matched) {
@@ -593,6 +595,7 @@ final class ContinuousVoiceInput {
         committedText.setLength(0);
         tentativeText = "";
         utteranceFollowUp = false;
+        endOfSpeechSeen = false;
     }
 
     private void cancelFinalize() {
@@ -623,7 +626,7 @@ final class ContinuousVoiceInput {
                 finalizeText(sessionId, transcript);
             }
         };
-        mainHandler.postDelayed(finalizeRunnable, FINALIZE_QUIET_MS);
+        mainHandler.postDelayed(finalizeRunnable, endOfSpeechSeen ? END_OF_SPEECH_FINALIZE_MS : FINALIZE_QUIET_MS);
     }
 
     private void markFollowUpIfOpen() {
@@ -633,6 +636,18 @@ final class ContinuousVoiceInput {
     }
 
     private WakeMatch extractWakeCommand(String transcript, boolean allowLeadingSpeech) {
+        WakeMatch first = extractWakeCommandOnce(transcript, allowLeadingSpeech);
+        if (!first.matched) return WakeMatch.NONE;
+        String command = first.command;
+        while (true) {
+            WakeMatch repeated = extractWakeCommandOnce(command, false);
+            if (!repeated.matched) break;
+            command = repeated.command;
+        }
+        return new WakeMatch(true, command);
+    }
+
+    private WakeMatch extractWakeCommandOnce(String transcript, boolean allowLeadingSpeech) {
         if (transcript == null || transcript.isEmpty() || wakePhraseTokens.length == 0) {
             return WakeMatch.NONE;
         }
@@ -802,6 +817,7 @@ final class ContinuousVoiceInput {
         public void onBeginningOfSpeech() {
             if (markSignaled() == null) return;
             markFollowUpIfOpen();
+            endOfSpeechSeen = false;
             cancelFinalize();
             Log.i(TAG, "session=" + sessionId + " speech started");
         }
@@ -815,6 +831,7 @@ final class ContinuousVoiceInput {
         @Override
         public void onEndOfSpeech() {
             if (markSignaled() == null) return;
+            endOfSpeechSeen = true;
             Log.i(TAG, "session=" + sessionId + " speech ended");
             scheduleFinalize(sessionId);
         }

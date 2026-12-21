@@ -14,6 +14,13 @@ test('capability answers distinguish retrieval, consented memory and training, w
  for(const q of ['y puedes aprender?','cuando fue tu ultima actualizacion?','can you learn?'])assert.equal(knowledgeLookupPlan(q).kind,'capabilities');
  assert.match(knowledgeCapabilityReply('es'),/no reentrena/);assert.match(knowledgeCapabilityReply('es'),/solo debo afirmar/);
 });
+test('current leadership and role questions trigger a dated lookup',()=>{
+ for(const q of ['who is the head coach of the Lakers?','quien es el dueno de OpenAI?','who is the chairman of Nvidia?','who is the manager of Real Madrid?']){
+  const plan=knowledgeLookupPlan(q,[],now);
+  assert.equal(plan.needsLookup,true,q);
+  assert.match(plan.query,/2026-10-31/,q);
+ }
+});
 test('ordinary and historical questions do not falsely claim live lookup; sensitive queries are not sent',()=>{
  assert.equal(knowledgeLookupPlan('cuanto es 2 mas 2').needsLookup,false);
  assert.equal(knowledgeLookupPlan('presidente de Estados Unidos en 1998').needsLookup,false);

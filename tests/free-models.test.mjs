@@ -15,6 +15,7 @@ test("free model chains are unique, bounded and mode-aware", () => {
     assert.equal(new Set(chain).size, chain.length, `${name} repeats a model`);
   }
   assert.equal(chooseFreeModelCandidates({ voice: true })[0], "nvidia/nemotron-3.5-lightning:free");
+  assert.ok(chooseFreeModelCandidates({ voice: true }).includes("z-ai/glm-5.3:free"));
   assert.equal(chooseFreeModelCandidates({ mode: "smart" })[0], "nvidia/nemotron-3.5-lightning:free");
   assert.equal(chooseFreeModelCandidates({ mode: "deep" })[0], "z-ai/glm-5.3:free");
   assert.equal(chooseFreeModelCandidates({ vision: true })[0], "nvidia/nemotron-3.5-super-vl:free");

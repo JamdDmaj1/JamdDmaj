@@ -91,7 +91,15 @@ test("external speech is ignored unless the user calls the assistant", () => {
   assert.match(html, /function armVoiceFollowUp/);
   assert.match(html, /function voiceWakePhrasesForLanguage/);
   assert.match(html, /"hey assistant"/);
+  assert.match(html, /"the assistant", "an assistant", "assistant"/);
+  assert.match(engine, /extractWakeCommandOnce\(command, false\)/);
   assert.match(html, /wrapper\.run\.wake/);
   assert.match(html, /wakeRequired: wakeEnabled/);
   assert.match(html, /Noise protection: start with "Hey Assistant"/);
+});
+
+test("voice endpointing closes sooner once the recognizer reports end of speech", () => {
+  assert.match(engine, /END_OF_SPEECH_FINALIZE_MS = 450L/);
+  assert.match(engine, /endOfSpeechSeen \? END_OF_SPEECH_FINALIZE_MS : FINALIZE_QUIET_MS/);
+  assert.match(engine, /endOfSpeechSeen = true/);
 });
