@@ -5620,7 +5620,7 @@
       const MOBILE_OAUTH_URL = "jamddmaj://oauth";
       const MOBILE_GOOGLE_URL = "jamddmaj://google";
       const MOBILE_REWARDS_URL = "jamddmaj://rewards";
-      let APP_VERSION = "1.81.244";
+      let APP_VERSION = "1.81.245";
       const GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/JamdDmaj1/JamdDmaj/releases/latest";
       const DEFAULT_APK_URL = "https://github.com/JamdDmaj1/JamdDmaj/releases/latest/download/JamdDmaj-AI.apk";
       const BACKUP_API_URL = `${WEB_APP_URL}api/backup`;
@@ -7108,6 +7108,47 @@
       let voiceNoSpeechCount = 0;
       let voiceSubmitting = false;
       let voiceState = voiceConversationActive ? "ready" : "off";
+      const VOICE_RECOGNITION_DEBUG = true;
+      function voiceDebugState() {
+        return {
+          active: voiceConversationActive,
+          shouldRestart: shouldRestartVoice,
+          submitting: voiceSubmitting,
+          running: voiceRecognitionRunning,
+          starting: voiceRecognitionStarting,
+          bargeDesired: bargeInDesired,
+          bargeRunning: bargeInRunning,
+          bargeStarting: bargeInStarting,
+          bargeInterrupted: bargeInInterrupted,
+          state: voiceState,
+          controller: Boolean(activeController),
+          neuralPlaying: neuralVoicePlaying,
+          synth: Boolean(window.speechSynthesis?.speaking)
+        };
+      }
+      function voiceRecognitionDebug(event, extra = {}) {
+        if (!VOICE_RECOGNITION_DEBUG) return;
+        const plugin = voiceMonitorPlugin || (isNativeApp() ? getNativePlugin("VoiceBackground") : null);
+        if (!plugin || typeof plugin.logVoiceDebug !== "function") return;
+        try {
+          Promise.resolve(plugin.logVoiceDebug({
+            event: String(event || ""),
+            data: JSON.stringify(extra || {})
+          })).catch(() => {});
+        } catch {}
+      }
+      function normalizeNativeSpeechError(value) {
+        const text = String(value || "").trim().toLowerCase();
+        if (!text) return "audio-capture";
+        if (["audio-capture", "not-allowed", "no-speech", "aborted"].includes(text)) return text;
+        if (text === "audio-timeout" || text.includes("no speech") || text.includes("no match")
+          || text.includes("speech timeout") || text.includes("didn't understand")) return "no-speech";
+        if (text.includes("insufficient permission") || text.includes("not allowed")) return "not-allowed";
+        if (text.includes("audio recording")) return "audio";
+        if (text.includes("busy") || text.includes("too many requests")) return "busy";
+        if (text.includes("network") || text.includes("server")) return "network";
+        return "network";
+      }
       let autoFollowStream = true;
       let settingsCoachIndex = 0;
       let idleTimer = null;
@@ -10562,6 +10603,12 @@ function renderProServerHistory(history) {
       }
 
       function scheduleVoiceRestart(delay = 550) {
+        const caller = (new Error().stack || "")
+          .split("\n")
+          .slice(2, 5)
+          .map((line) => line.trim().replace(/^at\s+/, "").slice(0, 160))
+          .join(" | ");
+        voiceRecognitionDebug("scheduleVoiceRestart", { delay, caller, ...voiceDebugState() });
         clearVoiceRestart();
         if (!voiceConversationActive || !shouldRestartVoice || voiceSubmitting) return;
         if (bargeInDesired || bargeInRunning || bargeInStarting || bargeInInterrupted) return;
@@ -10570,6 +10617,7 @@ function renderProServerHistory(history) {
         if (voiceState !== "ready") updateVoiceStatus("reconnecting");
         voiceRestartTimer = setTimeout(() => {
           voiceRestartTimer = null;
+          voiceRecognitionDebug("voiceRestart.fire", voiceDebugState());
           startVoiceListening();
         }, delay);
       }
@@ -16123,15 +16171,19 @@ async function fetchCryptoComparePrices() {
               this.onend = null;
               this.onerror = null;
               this.stopping = false;
+              this.debugRun = 0;
             }
 
             start() {
               this.stopping = false;
-              this.run();
+              this.debugRun = (this.debugRun || 0) + 1;
+              voiceRecognitionDebug("wrapper.start", { run: this.debugRun, lang: this.lang, ...voiceDebugState() });
+              this.run(this.debugRun);
             }
 
-            async run() {
+            async run(runId = this.debugRun) {
               try {
+                voiceRecognitionDebug("wrapper.run.begin", { run: runId });
                 const availability = await nativeSpeech.available();
                 if (!availability.available) throw new Error("audio-capture");
                 let permission = await nativeSpeech.checkPermissions();
@@ -16139,17 +16191,26 @@ async function fetchCryptoComparePrices() {
                   permission = await nativeSpeech.requestPermissions();
                 }
                 if (permission.speechRecognition !== "granted") throw new Error("not-allowed");
+                voiceRecognitionDebug("wrapper.run.startNative", { run: runId, lang: this.lang });
                 this.onstart?.();
                 const result = await Promise.race([
                   nativeSpeech.start({
                     language: this.lang,
                     maxResults: 1,
                     partialResults: false,
-                    popup: false
+                    popup: false,
+                    debugSource: "voice",
+                    debugRun: runId
                   }),
                   new Promise((_, reject) => setTimeout(() => reject(new Error("audio-timeout")), 12000))
                 ]);
                 const transcript = result.matches?.[0]?.trim() || "";
+                voiceRecognitionDebug("wrapper.run.result", {
+                  run: runId,
+                  length: transcript.length,
+                  stopping: this.stopping,
+                  ...voiceDebugState()
+                });
                 if (transcript && !this.stopping) {
                   this.onresult?.({
                     results: [{
@@ -16160,14 +16221,24 @@ async function fetchCryptoComparePrices() {
                   });
                 }
               } catch (error) {
-                if (!this.stopping) this.onerror?.({ error: error.message || "audio-capture" });
+                const rawError = String(error?.message || error || "audio-capture");
+                const normalizedError = normalizeNativeSpeechError(rawError);
+                voiceRecognitionDebug("wrapper.run.error", {
+                  run: runId,
+                  error: rawError.slice(0, 140),
+                  normalized: normalizedError,
+                  ...voiceDebugState()
+                });
+                if (!this.stopping) this.onerror?.({ error: normalizedError });
               } finally {
+                voiceRecognitionDebug("wrapper.run.finally", { run: runId, stopping: this.stopping });
                 this.onend?.();
               }
             }
 
             stop() {
               this.stopping = true;
+              voiceRecognitionDebug("wrapper.stop", { run: this.debugRun, ...voiceDebugState() });
               nativeSpeech.stop().catch(() => {});
             }
 
@@ -16294,6 +16365,7 @@ async function fetchCryptoComparePrices() {
         let startingValue = "";
 
         voiceRecognition.onstart = () => {
+          voiceRecognitionDebug("recognition.onstart", voiceDebugState());
           clearTimeout(voiceStartWatchdog);
           voiceStartWatchdog = null;
           voiceRecognitionRunning = true;
@@ -16312,6 +16384,11 @@ async function fetchCryptoComparePrices() {
           els.prompt.value = `${startingValue}${startingValue ? " " : ""}${transcript}`;
           autoSizePrompt();
           if (transcript.trim()) voiceNoSpeechCount = 0;
+          voiceRecognitionDebug("recognition.onresult", {
+            final: finalResult,
+            length: transcript.length,
+            ...voiceDebugState()
+          });
           if (finalResult && voiceConversationActive && !voiceSubmitting && els.prompt.value.trim()) {
             voiceSubmitting = true;
             shouldRestartVoice = false;
@@ -16322,6 +16399,7 @@ async function fetchCryptoComparePrices() {
           }
         };
         voiceRecognition.onend = () => {
+          voiceRecognitionDebug("recognition.onend", voiceDebugState());
           clearTimeout(voiceStartWatchdog);
           voiceStartWatchdog = null;
           voiceRecognitionRunning = false;
@@ -16332,6 +16410,11 @@ async function fetchCryptoComparePrices() {
           if (shouldRestartVoice) scheduleVoiceRestart(Math.min(1800, 500 + voiceNoSpeechCount * 300));
         };
         voiceRecognition.onerror = (event) => {
+          voiceRecognitionDebug("recognition.onerror", {
+            error: String(event.error || ""),
+            count: voiceNoSpeechCount,
+            ...voiceDebugState()
+          });
           clearTimeout(voiceStartWatchdog);
           voiceStartWatchdog = null;
           voiceRecognitionRunning = false;
@@ -16734,7 +16817,8 @@ async function fetchCryptoComparePrices() {
             language: speechRequestLanguage(),
             maxResults: 1,
             partialResults: true,
-            popup: false
+            popup: false,
+            debugSource: "barge-in"
           });
           armBargeInWatchdog();
         } catch {
@@ -16766,16 +16850,28 @@ async function fetchCryptoComparePrices() {
       }
 
       function startVoiceListening() {
-        if (!voiceRecognition || !voiceConversationActive || activeController || voiceSubmitting) return;
-        if (bargeInDesired || bargeInRunning || bargeInStarting || bargeInInterrupted) return;
-        if (voiceRecognitionRunning || voiceRecognitionStarting || window.speechSynthesis?.speaking) return;
+        voiceRecognitionDebug("startVoiceListening.enter", voiceDebugState());
+        if (!voiceRecognition || !voiceConversationActive || activeController || voiceSubmitting) {
+          voiceRecognitionDebug("startVoiceListening.blocked", { reason: "not-ready", ...voiceDebugState() });
+          return;
+        }
+        if (bargeInDesired || bargeInRunning || bargeInStarting || bargeInInterrupted) {
+          voiceRecognitionDebug("startVoiceListening.blocked", { reason: "barge-in", ...voiceDebugState() });
+          return;
+        }
+        if (voiceRecognitionRunning || voiceRecognitionStarting || window.speechSynthesis?.speaking) {
+          voiceRecognitionDebug("startVoiceListening.blocked", { reason: "already-running", ...voiceDebugState() });
+          return;
+        }
         if (document.hidden && !voiceBackgroundSupported()) {
           scheduleVoiceRestart(1200);
+          voiceRecognitionDebug("startVoiceListening.blocked", { reason: "hidden-no-background", ...voiceDebugState() });
           return;
         }
         clearVoiceRestart();
         shouldRestartVoice = true;
         voiceRecognitionStarting = true;
+        voiceRecognitionDebug("startVoiceListening.starting", { lang: speechLanguageCode(), ...voiceDebugState() });
         updateVoiceStatus("ready");
         try {
           voiceRecognition.lang = speechLanguageCode();
@@ -16784,6 +16880,7 @@ async function fetchCryptoComparePrices() {
           voiceStartWatchdog = setTimeout(() => {
             if (!voiceRecognitionStarting) return;
             voiceRecognitionStarting = false;
+            voiceRecognitionDebug("startVoiceListening.watchdog", voiceDebugState());
             try { voiceRecognition.abort(); } catch {}
             updateVoiceStatus("error", resolvedLanguage() === "es"
               ? "El microfono tardo demasiado. Toca el microfono otra vez o revisa permisos."
@@ -16791,6 +16888,7 @@ async function fetchCryptoComparePrices() {
             if (voiceConversationActive) scheduleVoiceRestart(2500);
           }, 9000);
         } catch {
+          voiceRecognitionDebug("startVoiceListening.catch", voiceDebugState());
           voiceRecognitionStarting = false;
           scheduleVoiceRestart(700);
         }
@@ -17642,7 +17740,7 @@ if (tgResult) {
   <button class="rewards-app-back" id="rewardsAppBack" type="button">← Back to app</button>
 </section>
 <script type="module" src="fair-launch-ui.js?v=1.38.27"></script>
-  <script type="module" src="wallet-login-ui.js?v=1.81.244"></script>
+  <script type="module" src="wallet-login-ui.js?v=1.81.245"></script>
   <script type="module" src="web-trial-ui.js"></script>
   <script type="module" src="jamd-credit-ui.js"></script>
   <script type="module" src="first-visit-ui.js"></script>

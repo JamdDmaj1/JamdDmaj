@@ -72,6 +72,14 @@ public class VoiceBackgroundPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void logVoiceDebug(PluginCall call) {
+        String event = call.getString("event", "");
+        String data = call.getString("data", "");
+        android.util.Log.i("JamdVoiceDebug", event + " " + data);
+        call.resolve();
+    }
+
+    @PluginMethod
     public void startVoiceBargeMonitor(PluginCall call) {
         JSObject result = new JSObject();
         boolean microphoneAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.M
