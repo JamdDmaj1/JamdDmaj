@@ -5620,7 +5620,7 @@
       const MOBILE_OAUTH_URL = "jamddmaj://oauth";
       const MOBILE_GOOGLE_URL = "jamddmaj://google";
       const MOBILE_REWARDS_URL = "jamddmaj://rewards";
-      let APP_VERSION = "1.81.245";
+let APP_VERSION = "1.81.246";
       const GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/JamdDmaj1/JamdDmaj/releases/latest";
       const DEFAULT_APK_URL = "https://github.com/JamdDmaj1/JamdDmaj/releases/latest/download/JamdDmaj-AI.apk";
       const BACKUP_API_URL = `${WEB_APP_URL}api/backup`;
@@ -16172,6 +16172,8 @@ async function fetchCryptoComparePrices() {
               this.onerror = null;
               this.stopping = false;
               this.debugRun = 0;
+              this.continuousActive = false;
+              this.continuousDisabled = false;
             }
 
             start() {
@@ -16191,19 +16193,55 @@ async function fetchCryptoComparePrices() {
                   permission = await nativeSpeech.requestPermissions();
                 }
                 if (permission.speechRecognition !== "granted") throw new Error("not-allowed");
-                voiceRecognitionDebug("wrapper.run.startNative", { run: runId, lang: this.lang });
+                let continuous = false;
+                if (!this.continuousDisabled
+                    && nativeVoiceMonitor
+                    && typeof nativeVoiceMonitor.continuousVoiceInputAvailable === "function"
+                    && typeof nativeVoiceMonitor.startContinuousVoiceInput === "function") {
+                  try {
+                    const support = await nativeVoiceMonitor.continuousVoiceInputAvailable();
+                    continuous = Boolean(support?.available);
+                  } catch {}
+                }
+                if (this.stopping) return;
+                voiceRecognitionDebug("wrapper.run.startNative", {
+                  run: runId,
+                  lang: this.lang,
+                  continuous
+                });
                 this.onstart?.();
-                const result = await Promise.race([
-                  nativeSpeech.start({
-                    language: this.lang,
-                    maxResults: 1,
-                    partialResults: false,
-                    popup: false,
-                    debugSource: "voice",
-                    debugRun: runId
-                  }),
-                  new Promise((_, reject) => setTimeout(() => reject(new Error("audio-timeout")), 12000))
-                ]);
+                let result = null;
+                if (continuous) {
+                  this.continuousActive = true;
+                  try {
+                    result = await nativeVoiceMonitor.startContinuousVoiceInput({ language: this.lang });
+                  } catch (continuousError) {
+                    this.continuousActive = false;
+                    if (this.stopping) throw continuousError;
+                    this.continuousDisabled = true;
+                    voiceRecognitionDebug("wrapper.continuous.fallback", {
+                      run: runId,
+                      error: String(continuousError?.message || continuousError).slice(0, 140)
+                    });
+                    result = null;
+                  } finally {
+                    this.continuousActive = false;
+                  }
+                }
+                if (!result) {
+                  if (this.stopping) return;
+                  result = await Promise.race([
+                    nativeSpeech.start({
+                      language: this.lang,
+                      maxResults: 1,
+                      partialResults: false,
+                      popup: false,
+                      debugSource: "voice",
+                      debugRun: runId
+                    }),
+                    new Promise((_, reject) => setTimeout(() => reject(new Error("audio-timeout")), 12000))
+                  ]);
+                }
                 const transcript = result.matches?.[0]?.trim() || "";
                 voiceRecognitionDebug("wrapper.run.result", {
                   run: runId,
@@ -16239,6 +16277,14 @@ async function fetchCryptoComparePrices() {
             stop() {
               this.stopping = true;
               voiceRecognitionDebug("wrapper.stop", { run: this.debugRun, ...voiceDebugState() });
+              if (this.continuousActive
+                  && nativeVoiceMonitor
+                  && typeof nativeVoiceMonitor.stopContinuousVoiceInput === "function") {
+                try {
+                  Promise.resolve(nativeVoiceMonitor.stopContinuousVoiceInput()).catch(() => {});
+                } catch {}
+                return;
+              }
               nativeSpeech.stop().catch(() => {});
             }
 
@@ -17740,7 +17786,7 @@ if (tgResult) {
   <button class="rewards-app-back" id="rewardsAppBack" type="button">← Back to app</button>
 </section>
 <script type="module" src="fair-launch-ui.js?v=1.38.27"></script>
-  <script type="module" src="wallet-login-ui.js?v=1.81.245"></script>
+<script type="module" src="wallet-login-ui.js?v=1.81.246"></script>
   <script type="module" src="web-trial-ui.js"></script>
   <script type="module" src="jamd-credit-ui.js"></script>
   <script type="module" src="first-visit-ui.js"></script>
