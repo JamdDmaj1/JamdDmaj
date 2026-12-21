@@ -5624,7 +5624,7 @@
       const MOBILE_OAUTH_URL = "jamddmaj://oauth";
       const MOBILE_GOOGLE_URL = "jamddmaj://google";
       const MOBILE_REWARDS_URL = "jamddmaj://rewards";
-let APP_VERSION = "1.81.250";
+let APP_VERSION = "1.81.251";
       const GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/JamdDmaj1/JamdDmaj/releases/latest";
       const DEFAULT_APK_URL = "https://github.com/JamdDmaj1/JamdDmaj/releases/latest/download/JamdDmaj-AI.apk";
       const BACKUP_API_URL = `${WEB_APP_URL}api/backup`;
@@ -5640,28 +5640,26 @@ let APP_VERSION = "1.81.250";
         normal: {
           en: {
             title: "What's new in JamdDmaj AI",
-            intro: "Faster voice replies with stable hands-free interruption.",
+            intro: "A calmer, faster voice mode that ignores background voices.",
             button: "Got it",
             items: [
-              ["Speak sooner", "Immediate voice is now on by default. Jamd starts speaking after the first sentence while the rest of the answer is still being written, so you wait less after sending a message. You can turn it off in Settings if the voice pauses between chunks."],
-              ["A voice with a name", "When asked its name, Jamd now answers with the active voice: Ava, Andrew, Emma or Brian. The app itself remains JamdDmaj AI."],
-              ["Voice mode in the background", "On Android, voice mode keeps listening and speaking while the app is in the background, until you end it. A persistent notification lets you return to turn it off."],
-              ["Stable hands-free interruption", "While Jamd speaks, Android now checks for your voice with echo-cancelled monitoring instead of opening the system speech recognizer every second. The microphone stays steady and Jamd no longer pauses its own audio. Say something to stop the answer and start listening."],
-              ["Quick voice switcher", "When voice mode starts, the available voices appear for a few seconds and collapse into a small pill. Tap it whenever you want to switch voices."],
-              ["No symbols read aloud", "Spoken replies skip emojis, markdown, HTML and decorative symbols, and read web links as the word link while keeping punctuation and accents."]
+              ["Quiet microphone", "On supported Android devices, Jamd now captures your microphone once and feeds the on-device recognizer continuously. The repeated microphone beeps and stop/start cycles are gone, and the microphone indicator stays steady."],
+              ["Only wakes when called", "For English and Spanish voice, noise protection waits for 'Hey Assistant' to start a new turn, so TV and other background voices are ignored. Say the wake phrase with your question, or pause after it; after Jamd answers, you can reply naturally for 8 seconds. Turn it off in Settings."],
+              ["Faster turn-taking", "Voice turns now close about half a second after the recognizer reports the end of speech instead of waiting for a full second, so Jamd starts answering sooner."],
+              ["Steadier interruption", "Hands-free interruption now requires a stronger, speech-like signal, so background noise and TV are less likely to cut off a reply while your voice still can."],
+              ["More current answers", "Live lookup now also covers current roles such as coaches, chairmen, owners and managers. Voice mode also has an extra free-model fallback when the fast model is unavailable."]
             ]
           },
           es: {
             title: "Novedades de JamdDmaj AI",
-            intro: "Respuestas de voz más rápidas con interrupción manos libres estable.",
+            intro: "Un modo de voz más tranquilo y rápido que ignora las voces de fondo.",
             button: "Entendido",
             items: [
-              ["Habla antes", "La voz inmediata ahora está activada por defecto. Jamd empieza a hablar tras la primera frase mientras el resto de la respuesta se sigue escribiendo, así que esperas menos después de enviar un mensaje. Puedes desactivarla en Ajustes si la voz hace pausas entre fragmentos."],
-              ["Una voz con nombre propio", "Cuando le preguntas cómo se llama, Jamd ahora responde con la voz activa: Ava, Andrew, Emma o Brian. La app sigue siendo JamdDmaj AI."],
-              ["Modo voz en segundo plano", "En Android, el modo voz sigue escuchando y hablando aunque la app esté en segundo plano, hasta que lo termines. Una notificación persistente te permite volver para apagarlo."],
-              ["Interrupción manos libres estable", "Mientras Jamd habla, Android ahora detecta tu voz con un monitor con cancelación de eco en lugar de abrir el reconocedor del sistema cada segundo. El micrófono permanece estable y Jamd ya no pausa su propio audio. Habla para detener la respuesta y empezar a escuchar."],
-              ["Selector rápido de voz", "Al activar el modo voz, las voces disponibles aparecen unos segundos y se minimizan en una pequeña píldora. Tócala cuando quieras para cambiar de voz."],
-              ["Sin símbolos leídos en voz alta", "Las respuestas habladas omiten emojis, markdown, HTML y símbolos decorativos, y leen los enlaces web como la palabra link, conservando la puntuación y los acentos."]
+              ["Micrófono silencioso", "En dispositivos Android compatibles, Jamd ahora captura el micrófono una sola vez y lo envía de forma continua al reconocedor en el dispositivo. Ya no se repiten los pitidos ni los ciclos de inicio y detención del micrófono, y el indicador permanece estable."],
+              ["Solo se activa cuando lo llamas", "En voz en inglés y español, la protección de ruido espera a que digas 'Hey Assistant' para iniciar un turno, de modo que la TV y otras voces de fondo se ignoran. Di la frase de activación con tu pregunta, o haz una pausa después; tras la respuesta de Jamd puedes contestar con naturalidad durante 8 segundos. Puedes desactivarla en Ajustes."],
+              ["Turnos más rápidos", "Los turnos de voz ahora se cierran aproximadamente medio segundo después de que el reconocedor detecta el final del habla, en lugar de esperar un segundo completo, así que Jamd empieza a responder antes."],
+              ["Interrupción más estable", "La interrupción manos libres ahora exige una señal más fuerte y parecida a la voz, por lo que el ruido de fondo y la TV tienen menos probabilidades de cortar una respuesta, mientras tu voz sigue pudiendo hacerlo."],
+              ["Respuestas más actuales", "La búsqueda en vivo ahora también cubre cargos actuales como entrenadores, presidentes de consejo, propietarios y gerentes. El modo voz además tiene un modelo gratuito adicional de respaldo cuando el modelo rápido no está disponible."]
             ]
           }
         },
@@ -7115,7 +7113,7 @@ let APP_VERSION = "1.81.250";
       let voiceNoSpeechCount = 0;
       let voiceSubmitting = false;
       let voiceState = voiceConversationActive ? "ready" : "off";
-      const VOICE_RECOGNITION_DEBUG = true;
+      const VOICE_RECOGNITION_DEBUG = false;
       function voiceDebugState() {
         return {
           active: voiceConversationActive,
@@ -17895,7 +17893,7 @@ if (tgResult) {
   <button class="rewards-app-back" id="rewardsAppBack" type="button">← Back to app</button>
 </section>
 <script type="module" src="fair-launch-ui.js?v=1.38.27"></script>
-<script type="module" src="wallet-login-ui.js?v=1.81.250"></script>
+<script type="module" src="wallet-login-ui.js?v=1.81.251"></script>
   <script type="module" src="web-trial-ui.js"></script>
   <script type="module" src="jamd-credit-ui.js"></script>
   <script type="module" src="first-visit-ui.js"></script>
