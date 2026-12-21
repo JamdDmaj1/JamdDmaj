@@ -11,6 +11,10 @@ const plugin = readFileSync(
   new URL("android/app/src/main/java/com/jamddmaj/ai/VoiceBackgroundPlugin.java", root),
   "utf8"
 );
+const monitor = readFileSync(
+  new URL("android/app/src/main/java/com/jamddmaj/ai/VoiceSpeechMonitor.java", root),
+  "utf8"
+);
 const html = readFileSync(new URL("index.html", root), "utf8");
 
 test("continuous Android voice input streams PCM into an on-device segmented recognizer", () => {
@@ -43,6 +47,10 @@ test("continuous input reconnects silently and preserves the classic fallback", 
   assert.match(plugin, /pendingContinuousVoiceCall/);
   assert.match(plugin, /new JSArray\(Collections\.singletonList\(text\)\)/);
   assert.match(plugin, /stopContinuousVoiceInputInternal/);
+  assert.match(engine, /runOnMainSync/);
+  assert.match(engine, /CountDownLatch/);
+  assert.match(engine, /startOnMain/);
+  assert.match(engine, /stopOnMain/);
 });
 
 test("the voice wrapper prefers the continuous engine and falls back on failure", () => {
@@ -55,4 +63,13 @@ test("the voice wrapper prefers the continuous engine and falls back on failure"
   const start = html.indexOf("startContinuousVoiceInput({ language: this.lang })");
   const classic = html.indexOf("nativeSpeech.start({", start);
   assert.ok(start > 0 && classic > start, "continuous start should be tried before the classic fallback");
+});
+
+test("barge-in monitoring requires a stronger, speech-like signal than broadband noise", () => {
+  assert.match(monitor, /MIN_THRESHOLD_RMS = 800\.0/);
+  assert.match(monitor, /CONFIRM_FRAMES = 8/);
+  assert.match(monitor, /MAX_SPEECH_ZCR = 0\.42/);
+  assert.match(monitor, /zeroCrossingRate\(/);
+  assert.match(monitor, /rejected broadband signal/);
+  assert.match(monitor, /speech detected rms=/);
 });

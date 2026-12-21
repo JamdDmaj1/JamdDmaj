@@ -28,9 +28,10 @@ final class VoiceSpeechMonitor {
     private static final int SAMPLE_RATE = 16000;
     private static final int FRAME_SAMPLES = 320; // 20 ms
     private static final int CALIBRATION_FRAMES = 15; // 300 ms
-    private static final int CONFIRM_FRAMES = 6; // 120 ms
-    private static final double MIN_THRESHOLD_RMS = 380.0;
+    private static final int CONFIRM_FRAMES = 8; // 160 ms
+    private static final double MIN_THRESHOLD_RMS = 800.0;
     private static final double THRESHOLD_FACTOR = 2.2;
+    private static final double MAX_SPEECH_ZCR = 0.42;
     private static final long MAX_RUN_MS = 300000L;
 
     private final Listener listener;
@@ -143,6 +144,7 @@ final class VoiceSpeechMonitor {
         int calibrationIndex = 0;
         int speechFrames = 0;
         int logFrames = 0;
+        double zcrSum = 0.0;
         double baseline = 0.0;
         double threshold = Double.MAX_VALUE;
         long startedAt = SystemClock.elapsedRealtime();
@@ -168,6 +170,7 @@ final class VoiceSpeechMonitor {
                 }
                 if (!playbackStarted) continue;
                 double rms = rms(buffer, read);
+                double zcr = zeroCrossingRate(buffer, read);
                 if (calibrationIndex < CALIBRATION_FRAMES) {
                     calibration[calibrationIndex++] = rms;
                     if (calibrationIndex == CALIBRATION_FRAMES) {
@@ -187,22 +190,37 @@ final class VoiceSpeechMonitor {
                 }
                 if (rms > threshold) {
                     speechFrames += 1;
+                    zcrSum += zcr;
                 } else {
                     speechFrames = 0;
+                    zcrSum = 0.0;
                     baseline = baseline * 0.995 + rms * 0.005;
                     threshold = Math.max(MIN_THRESHOLD_RMS, baseline * THRESHOLD_FACTOR);
                 }
                 if (speechFrames >= CONFIRM_FRAMES) {
+                    double meanZcr = zcrSum / (double) speechFrames;
+                    if (meanZcr > MAX_SPEECH_ZCR) {
+                        Log.d(
+                            TAG,
+                            "rejected broadband signal rms=" + Math.round(rms)
+                                + " zcr=" + Math.round(meanZcr * 100.0) / 100.0
+                        );
+                        speechFrames = 0;
+                        zcrSum = 0.0;
+                        logFrames = 0;
+                        continue;
+                    }
                     detectedRms = rms;
                     detectedBaseline = baseline;
                     detectedThreshold = threshold;
                     detected = true;
                     Log.i(
                         TAG,
-                        "speech detected rms=" + Math.round(detectedRms)
-                            + " baseline=" + Math.round(detectedBaseline)
-                        + " threshold=" + Math.round(detectedThreshold)
-                    );
+                            "speech detected rms=" + Math.round(detectedRms)
+                                + " baseline=" + Math.round(detectedBaseline)
+                                + " threshold=" + Math.round(detectedThreshold)
+                                + " zcr=" + Math.round(meanZcr * 100.0) / 100.0
+                        );
                     running = false;
                     break;
                 }
@@ -214,6 +232,7 @@ final class VoiceSpeechMonitor {
                         "level rms=" + Math.round(rms)
                             + " baseline=" + Math.round(baseline)
                             + " threshold=" + Math.round(threshold)
+                            + " zcr=" + Math.round(zcr * 100.0) / 100.0
                             + " speechFrames=" + speechFrames
                     );
                 }
@@ -242,6 +261,20 @@ final class VoiceSpeechMonitor {
             sum += sample * sample;
         }
         return Math.sqrt(sum / (double) Math.max(1, count));
+    }
+
+    private static double zeroCrossingRate(short[] buffer, int count) {
+        if (count < 2) return 0.0;
+        int previous = buffer[0];
+        int crossings = 0;
+        for (int index = 1; index < count; index += 1) {
+            int current = buffer[index];
+            if ((previous >= 0 && current < 0) || (previous < 0 && current >= 0)) {
+                crossings += 1;
+            }
+            previous = current;
+        }
+        return crossings / (double) (count - 1);
     }
 
     private void releaseResources() {

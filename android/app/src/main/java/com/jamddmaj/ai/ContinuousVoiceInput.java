@@ -20,6 +20,8 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Keeps one microphone capture alive while voice mode is listening and feeds the
@@ -49,7 +51,6 @@ final class ContinuousVoiceInput {
     private final Context context;
     private final Listener listener;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
-    private final Object lifecycleLock = new Object();
     private final Object queueLock = new Object();
     private final ArrayDeque<byte[]> frames = new ArrayDeque<>();
 
@@ -85,9 +86,14 @@ final class ContinuousVoiceInput {
     }
 
     boolean start(String requestedLanguage) {
-        synchronized (lifecycleLock) {
-            if (active) return true;
-            if (!isSupported(context)) return false;
+        final boolean[] started = new boolean[1];
+        runOnMainSync(() -> started[0] = startOnMain(requestedLanguage));
+        return started[0];
+    }
+
+    private boolean startOnMain(String requestedLanguage) {
+        if (active) return true;
+        if (!isSupported(context)) return false;
             language = requestedLanguage == null || requestedLanguage.trim().isEmpty()
                 ? "en-US"
                 : requestedLanguage.trim();
@@ -157,12 +163,14 @@ final class ContinuousVoiceInput {
             Log.i(TAG, "started sampleRate=" + SAMPLE_RATE + " echoCancellation=" + aec);
             startRecognitionSession();
             return true;
-        }
     }
 
     void stop() {
-        synchronized (lifecycleLock) {
-            if (!active && audioRecord == null && recognizer == null) return;
+        runOnMainSync(this::stopOnMain);
+    }
+
+    private void stopOnMain() {
+        if (!active && audioRecord == null && recognizer == null) return;
             active = false;
             delivered = true;
             cancelRestart();
@@ -204,11 +212,34 @@ final class ContinuousVoiceInput {
                 frames.clear();
             }
             Log.i(TAG, "stopped");
-        }
     }
 
     void destroy() {
         stop();
+    }
+
+    private void runOnMainSync(Runnable action) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            action.run();
+            return;
+        }
+        CountDownLatch latch = new CountDownLatch(1);
+        mainHandler.post(() -> {
+            try {
+                action.run();
+            } catch (Throwable error) {
+                Log.w(TAG, "main-thread action failed: " + error.getClass().getSimpleName());
+            } finally {
+                latch.countDown();
+            }
+        });
+        try {
+            if (!latch.await(2500, TimeUnit.MILLISECONDS)) {
+                Log.w(TAG, "main-thread action timed out");
+            }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private void releaseAudioLocked(AudioRecord record) {
