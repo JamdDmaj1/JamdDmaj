@@ -5352,7 +5352,7 @@
           <input id="autoSpeakInput" type="checkbox">
           Voice mode: enable dictation and read AI responses aloud
         </label>
-        <label class="check-row" title="Start speaking before the answer finishes. Faster, but may pause between chunks on some devices.">
+        <label class="check-row" title="Start speaking while the answer is still being written. On by default; turn it off if you notice pauses between chunks on your device.">
           <input id="voiceStreamingInput" type="checkbox">
           Immediate voice (stream answers while they are generated)
         </label>
@@ -5620,7 +5620,7 @@
       const MOBILE_OAUTH_URL = "jamddmaj://oauth";
       const MOBILE_GOOGLE_URL = "jamddmaj://google";
       const MOBILE_REWARDS_URL = "jamddmaj://rewards";
-      let APP_VERSION = "1.81.243";
+      let APP_VERSION = "1.81.244";
       const GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/JamdDmaj1/JamdDmaj/releases/latest";
       const DEFAULT_APK_URL = "https://github.com/JamdDmaj1/JamdDmaj/releases/latest/download/JamdDmaj-AI.apk";
       const BACKUP_API_URL = `${WEB_APP_URL}api/backup`;
@@ -5636,9 +5636,10 @@
         normal: {
           en: {
             title: "What's new in JamdDmaj AI",
-            intro: "Voice identity, background voice, cleaner speech and steadier hands-free interruption.",
+            intro: "Faster voice replies with stable hands-free interruption.",
             button: "Got it",
             items: [
+              ["Speak sooner", "Immediate voice is now on by default. Jamd starts speaking after the first sentence while the rest of the answer is still being written, so you wait less after sending a message. You can turn it off in Settings if the voice pauses between chunks."],
               ["A voice with a name", "When asked its name, Jamd now answers with the active voice: Ava, Andrew, Emma or Brian. The app itself remains JamdDmaj AI."],
               ["Voice mode in the background", "On Android, voice mode keeps listening and speaking while the app is in the background, until you end it. A persistent notification lets you return to turn it off."],
               ["Stable hands-free interruption", "While Jamd speaks, Android now checks for your voice with echo-cancelled monitoring instead of opening the system speech recognizer every second. The microphone stays steady and Jamd no longer pauses its own audio. Say something to stop the answer and start listening."],
@@ -5648,9 +5649,10 @@
           },
           es: {
             title: "Novedades de JamdDmaj AI",
-            intro: "Identidad de voz, voz en segundo plano, voz más limpia e interrupción manos libres más estable.",
+            intro: "Respuestas de voz más rápidas con interrupción manos libres estable.",
             button: "Entendido",
             items: [
+              ["Habla antes", "La voz inmediata ahora está activada por defecto. Jamd empieza a hablar tras la primera frase mientras el resto de la respuesta se sigue escribiendo, así que esperas menos después de enviar un mensaje. Puedes desactivarla en Ajustes si la voz hace pausas entre fragmentos."],
               ["Una voz con nombre propio", "Cuando le preguntas cómo se llama, Jamd ahora responde con la voz activa: Ava, Andrew, Emma o Brian. La app sigue siendo JamdDmaj AI."],
               ["Modo voz en segundo plano", "En Android, el modo voz sigue escuchando y hablando aunque la app esté en segundo plano, hasta que lo termines. Una notificación persistente te permite volver para apagarlo."],
               ["Interrupción manos libres estable", "Mientras Jamd habla, Android ahora detecta tu voz con un monitor con cancelación de eco en lugar de abrir el reconocedor del sistema cada segundo. El micrófono permanece estable y Jamd ya no pausa su propio audio. Habla para detener la respuesta y empezar a escuchar."],
@@ -6548,6 +6550,7 @@
         markets: "jamdV2MarketsOpen",
         costProfile: "jamdV2CostProfile",
         voiceBargeInDefault: "jamdV6VoiceBargeInDefault",
+        voiceStreamingDefault: "jamdV7VoiceStreamingDefault",
         oauthVerifier: "jamdV2OauthVerifier",
         googleOAuthState: "jamdV4GoogleOauthState",
         googleOAuthVerifier: "jamdV4GoogleOauthVerifier",
@@ -6584,7 +6587,7 @@
         systemPrompt: "You are JamdDmaj AI, a clear, capable, and friendly assistant. Be accurate, concise, and say when you are uncertain.",
         rememberKey: false,
         autoSpeak: false,
-        voiceStreaming: false,
+        voiceStreaming: true,
         voiceBargeIn: true,
         liveWeb: false,
         allowPaidImages: false,
@@ -6962,11 +6965,16 @@
       settings.language = "en";
       if (!settings.voiceName) settings.voiceName = "jamd:ava";
       if (!settings.speechLanguage) settings.speechLanguage = "auto";
-      if (typeof settings.voiceStreaming !== "boolean") settings.voiceStreaming = false;
+      if (typeof settings.voiceStreaming !== "boolean") settings.voiceStreaming = true;
       if (typeof settings.voiceBargeIn !== "boolean") settings.voiceBargeIn = true;
       if (localStorage.getItem(STORAGE.voiceBargeInDefault) !== "true") {
         settings.voiceBargeIn = true;
         localStorage.setItem(STORAGE.voiceBargeInDefault, "true");
+        localStorage.setItem(STORAGE.settings, JSON.stringify(settings));
+      }
+      if (localStorage.getItem(STORAGE.voiceStreamingDefault) !== "true") {
+        settings.voiceStreaming = true;
+        localStorage.setItem(STORAGE.voiceStreamingDefault, "true");
         localStorage.setItem(STORAGE.settings, JSON.stringify(settings));
       }
       if (localStorage.getItem(STORAGE.costProfile) !== "3") {
@@ -17634,7 +17642,7 @@ if (tgResult) {
   <button class="rewards-app-back" id="rewardsAppBack" type="button">← Back to app</button>
 </section>
 <script type="module" src="fair-launch-ui.js?v=1.38.27"></script>
-  <script type="module" src="wallet-login-ui.js?v=1.81.243"></script>
+  <script type="module" src="wallet-login-ui.js?v=1.81.244"></script>
   <script type="module" src="web-trial-ui.js"></script>
   <script type="module" src="jamd-credit-ui.js"></script>
   <script type="module" src="first-visit-ui.js"></script>
