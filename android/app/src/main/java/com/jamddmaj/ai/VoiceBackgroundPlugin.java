@@ -11,6 +11,7 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.util.ArrayList;
 import java.util.Collections;
 
 /** Starts and stops the Android foreground service that keeps voice mode alive. */
@@ -141,7 +142,24 @@ public class VoiceBackgroundPlugin extends Plugin {
         ContinuousVoiceInput engine = new ContinuousVoiceInput(getContext(), listener);
         pendingContinuousVoiceCall = pending;
         continuousVoiceInput = engine;
-        if (!engine.start(call.getString("language", "en-US"))) {
+        boolean wakeRequired = Boolean.TRUE.equals(call.getBoolean("wakeRequired", false));
+        int followUpMs = Math.max(0, Math.min(call.getInt("followUpMs", 0), 15000));
+        ArrayList<String> wakePhrases = new ArrayList<>();
+        JSArray phraseArray = call.getArray("wakePhrases");
+        if (phraseArray != null) {
+            for (int index = 0; index < phraseArray.length(); index += 1) {
+                try {
+                    String phrase = phraseArray.getString(index);
+                    if (phrase != null && !phrase.trim().isEmpty()) wakePhrases.add(phrase.trim());
+                } catch (Exception ignored) {}
+            }
+        }
+        if (!engine.start(
+            call.getString("language", "en-US"),
+            wakePhrases.toArray(new String[0]),
+            wakeRequired,
+            followUpMs
+        )) {
             pendingContinuousVoiceCall = null;
             continuousVoiceInput = null;
             engine.stop();

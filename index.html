@@ -5360,6 +5360,10 @@
           <input id="voiceBargeInInput" type="checkbox">
           Hands-free interruption (microphone listens while Jamd speaks)
         </label>
+        <label class="check-row" title='Start a conversation with "Hey Assistant" so TV and background voices are ignored. Direct replies still work for 8 seconds after each answer; turn this off for always-listening voice mode.'>
+          <input id="voiceWakeInput" type="checkbox">
+          Noise protection: start with "Hey Assistant"
+        </label>
         <label class="check-row">
           <input id="liveWebInput" type="checkbox">
           Use paid live web search when current information may be needed
@@ -5620,7 +5624,7 @@
       const MOBILE_OAUTH_URL = "jamddmaj://oauth";
       const MOBILE_GOOGLE_URL = "jamddmaj://google";
       const MOBILE_REWARDS_URL = "jamddmaj://rewards";
-let APP_VERSION = "1.81.247";
+let APP_VERSION = "1.81.248";
       const GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/JamdDmaj1/JamdDmaj/releases/latest";
       const DEFAULT_APK_URL = "https://github.com/JamdDmaj1/JamdDmaj/releases/latest/download/JamdDmaj-AI.apk";
       const BACKUP_API_URL = `${WEB_APP_URL}api/backup`;
@@ -6589,6 +6593,7 @@ let APP_VERSION = "1.81.247";
         autoSpeak: false,
         voiceStreaming: true,
         voiceBargeIn: true,
+        voiceWakeRequired: true,
         liveWeb: false,
         allowPaidImages: false,
         language: "en",
@@ -6879,6 +6884,7 @@ let APP_VERSION = "1.81.247";
         autoSpeak: document.getElementById("autoSpeakInput"),
         voiceStreaming: document.getElementById("voiceStreamingInput"),
         voiceBargeIn: document.getElementById("voiceBargeInInput"),
+        voiceWake: document.getElementById("voiceWakeInput"),
         liveWeb: document.getElementById("liveWebInput"),
         allowPaidImages: document.getElementById("allowImagesInput"),
         language: document.getElementById("languageInput"),
@@ -6967,6 +6973,7 @@ let APP_VERSION = "1.81.247";
       if (!settings.speechLanguage) settings.speechLanguage = "auto";
       if (typeof settings.voiceStreaming !== "boolean") settings.voiceStreaming = true;
       if (typeof settings.voiceBargeIn !== "boolean") settings.voiceBargeIn = true;
+      if (typeof settings.voiceWakeRequired !== "boolean") settings.voiceWakeRequired = true;
       if (localStorage.getItem(STORAGE.voiceBargeInDefault) !== "true") {
         settings.voiceBargeIn = true;
         localStorage.setItem(STORAGE.voiceBargeInDefault, "true");
@@ -7148,6 +7155,62 @@ let APP_VERSION = "1.81.247";
         if (text.includes("busy") || text.includes("too many requests")) return "busy";
         if (text.includes("network") || text.includes("server")) return "network";
         return "network";
+      }
+      let voiceFollowUpUntil = 0;
+      let voiceWakeStatusTimer = null;
+      let voiceWakeGateActive = false;
+      const VOICE_WAKE_PHRASES = Object.freeze({
+        en: Object.freeze([
+          "hey assistant", "hi assistant", "ok assistant", "okay assistant",
+          "hey jamd", "hi jamd", "okay jamd", "hey jam", "hey jand", "hey jamdee", "hey jam d"
+        ]),
+        es: Object.freeze([
+          "oye asistente", "hola asistente", "hey asistente", "hey assistant",
+          "oye jamd", "hola jamd", "hey jamd"
+        ])
+      });
+      function voiceWakeLanguageBase(language) {
+        const clean = String(language || "").toLowerCase();
+        if (clean.startsWith("es")) return "es";
+        if (clean.startsWith("en")) return "en";
+        return "";
+      }
+      function voiceWakePhrasesForLanguage(language) {
+        const base = voiceWakeLanguageBase(language);
+        return base ? [...VOICE_WAKE_PHRASES[base]] : [];
+      }
+      function voiceWakeRequiredForLanguage(language) {
+        if (settings.voiceWakeRequired === false) return false;
+        return voiceWakePhrasesForLanguage(language).length > 0;
+      }
+      function voiceWakeRequiredForSpeech() {
+        return voiceWakeRequiredForLanguage(speechLanguageCode());
+      }
+      function voiceFollowUpRemainingMs() {
+        return Math.max(0, voiceFollowUpUntil - Date.now());
+      }
+      function clearVoiceFollowUp() {
+        voiceFollowUpUntil = 0;
+        if (voiceWakeStatusTimer) {
+          clearTimeout(voiceWakeStatusTimer);
+          voiceWakeStatusTimer = null;
+        }
+      }
+      function armVoiceFollowUp(ms = 8000) {
+        voiceFollowUpUntil = 0;
+        if (voiceWakeStatusTimer) {
+          clearTimeout(voiceWakeStatusTimer);
+          voiceWakeStatusTimer = null;
+        }
+        if (!voiceWakeRequiredForSpeech()) return;
+        const duration = Math.max(1000, Math.min(15000, Number(ms) || 8000));
+        voiceFollowUpUntil = Date.now() + duration;
+        voiceWakeStatusTimer = setTimeout(() => {
+          voiceWakeStatusTimer = null;
+          if (voiceConversationActive && voiceState === "listening" && !activeController && !voiceSubmitting) {
+            updateVoiceStatus("listening");
+          }
+        }, duration + 80);
       }
       let autoFollowStream = true;
       let settingsCoachIndex = 0;
@@ -10453,11 +10516,15 @@ function renderProServerHistory(history) {
         const interruptHint = settings.voiceBargeIn
           ? (spanish ? "Habla encima para interrumpir." : "Speak over the assistant to interrupt.")
           : (spanish ? "Toca el micrófono para interrumpir." : "Tap the microphone to interrupt.");
+        const wakeGate = voiceWakeGateActive && voiceFollowUpRemainingMs() <= 0;
+        const listeningCopy = wakeGate
+          ? (spanish ? 'Escuchando. Di "Oye asistente" para empezar.' : 'Listening. Say "Hey Assistant" to start.')
+          : (spanish ? "Escuchando. Habla con naturalidad." : "Listening. Speak naturally.");
         const copy = spanish
           ? {
               off: "Modo de voz apagado",
               ready: "Voz activa. Preparando el microfono...",
-              listening: "Escuchando. Habla con naturalidad.",
+              listening: listeningCopy,
               thinking: "Te escuche. JamdDmaj AI esta pensando...",
               speaking: `Jamd está hablando. ${interruptHint}`,
               reconnecting: "Voz activa. Volviendo a escuchar...",
@@ -10467,7 +10534,7 @@ function renderProServerHistory(history) {
           : {
               off: "Voice mode is off",
               ready: "Voice is on. Preparing the microphone...",
-              listening: "Listening. Speak naturally.",
+              listening: listeningCopy,
               thinking: "I heard you. JamdDmaj AI is thinking...",
               speaking: `Jamd is speaking. ${interruptHint}`,
               reconnecting: "Voice is on. Listening again...",
@@ -10697,6 +10764,7 @@ function renderProServerHistory(history) {
           getNativePlugin("TextToSpeech")?.stop().catch(() => {});
           if ("speechSynthesis" in window) speechSynthesis.cancel();
           try { voiceRecognition?.abort(); } catch {}
+          clearVoiceFollowUp();
           updateVoiceStatus("off");
         }
 
@@ -13239,6 +13307,7 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
         if ("speechSynthesis" in window) speechSynthesis.cancel();
         voiceSubmitting = false;
         shouldRestartVoice = voiceConversationActive;
+        if (voiceConversationActive) armVoiceFollowUp(8000);
         updateVoiceStatus("ready", resolvedLanguage() === "es" ? "Te escucho." : "I'm listening.");
         setTimeout(startVoiceListening, 100);
       }
@@ -14161,7 +14230,7 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
         [
           "languageInput", "personalityInput", "voiceInput", "voiceStyleInput",
           "responseLengthInput", "creativityInput", "systemPromptInput", "autoSpeakInput",
-          "voiceStreamingInput", "voiceBargeInInput",
+          "voiceStreamingInput", "voiceBargeInInput", "voiceWakeInput",
           "liveWebInput", "allowImagesInput"
         ].forEach((id) => markControl(id, "ai"));
         [
@@ -14224,6 +14293,7 @@ function openSettings(focusSection = "") {
         els.autoSpeak.checked = settings.autoSpeak;
         els.voiceStreaming.checked = Boolean(settings.voiceStreaming);
         els.voiceBargeIn.checked = Boolean(settings.voiceBargeIn);
+        els.voiceWake.checked = settings.voiceWakeRequired !== false;
         els.liveWeb.checked = settings.liveWeb;
         els.allowPaidImages.checked = settings.allowPaidImages;
         els.language.value = settings.language;
@@ -14313,6 +14383,8 @@ function openSettings(focusSection = "") {
       function saveSettings(event) {
         if (event.submitter?.value !== "default") return;
         event.preventDefault();
+        const voiceWasActiveBeforeSave = voiceConversationActive;
+        const wakeRequiredBeforeSave = settings.voiceWakeRequired !== false;
         settings = {
           chatModel: els.chatModel.value.trim() || DEFAULT_SETTINGS.chatModel,
           imageModel: els.imageModel.value.trim() || DEFAULT_SETTINGS.imageModel,
@@ -14321,6 +14393,7 @@ function openSettings(focusSection = "") {
           autoSpeak: els.autoSpeak.checked,
           voiceStreaming: els.voiceStreaming.checked,
           voiceBargeIn: els.voiceBargeIn.checked,
+          voiceWakeRequired: els.voiceWake.checked,
           liveWeb: els.liveWeb.checked,
           allowPaidImages: els.allowPaidImages.checked,
           language: "en",
@@ -14346,7 +14419,11 @@ function openSettings(focusSection = "") {
         saveApiKey(els.apiKey.value.trim(), settings.rememberKey);
         localStorage.setItem(STORAGE.settings, JSON.stringify(settings));
         markBackupDirty();
-        setVoiceConversationEnabled(settings.autoSpeak, false);
+        const desiredVoiceEnabled = settings.autoSpeak;
+        if (voiceWasActiveBeforeSave && wakeRequiredBeforeSave !== (settings.voiceWakeRequired !== false)) {
+          setVoiceConversationEnabled(false, false);
+        }
+        setVoiceConversationEnabled(desiredVoiceEnabled, false);
         els.settings.close();
         applyAppearance();
         applyLanguage();
@@ -16204,21 +16281,40 @@ async function fetchCryptoComparePrices() {
                   } catch {}
                 }
                 if (this.stopping) return;
+                const wakeGateConfig = voiceWakeRequiredForLanguage(this.lang);
+                voiceWakeGateActive = Boolean(continuous && wakeGateConfig);
                 voiceRecognitionDebug("wrapper.run.startNative", {
                   run: runId,
                   lang: this.lang,
-                  continuous
+                  continuous,
+                  wakeGate: voiceWakeGateActive
                 });
                 this.onstart?.();
                 let result = null;
                 if (continuous) {
                   this.continuousActive = true;
                   try {
-                    result = await nativeVoiceMonitor.startContinuousVoiceInput({ language: this.lang });
+                    const wakeEnabled = wakeGateConfig;
+                    const wakePhrases = wakeEnabled ? voiceWakePhrasesForLanguage(this.lang) : [];
+                    const followUpMs = wakeEnabled ? Math.min(15000, voiceFollowUpRemainingMs()) : 0;
+                    voiceRecognitionDebug("wrapper.run.wake", {
+                      run: runId,
+                      wakeRequired: wakeEnabled,
+                      wakePhrases: wakePhrases.length,
+                      followUpMs
+                    });
+                    result = await nativeVoiceMonitor.startContinuousVoiceInput({
+                      language: this.lang,
+                      wakeRequired: wakeEnabled,
+                      wakePhrases,
+                      followUpMs
+                    });
                   } catch (continuousError) {
                     this.continuousActive = false;
                     if (this.stopping) throw continuousError;
                     this.continuousDisabled = true;
+                    voiceWakeGateActive = false;
+                    if (voiceConversationActive && voiceState === "listening") updateVoiceStatus("listening");
                     voiceRecognitionDebug("wrapper.continuous.fallback", {
                       run: runId,
                       error: String(continuousError?.message || continuousError).slice(0, 140)
@@ -16512,6 +16608,7 @@ async function fetchCryptoComparePrices() {
           if (window.speechSynthesis?.speaking || voiceState === "speaking") {
             interruptSpokenReply();
           } else {
+            if (!voiceConversationActive) armVoiceFollowUp(8000);
             toggleVoiceMode();
           }
         });
@@ -16891,6 +16988,7 @@ async function fetchCryptoComparePrices() {
         voiceSubmitting = false;
         shouldRestartVoice = voiceConversationActive;
         if (!voiceConversationActive) return;
+        armVoiceFollowUp(8000);
         updateVoiceStatus("ready");
         scheduleVoiceRestart(250);
       }
@@ -17137,13 +17235,17 @@ document.getElementById("exitLearnBtn").addEventListener("click", exitLearnMode)
           enterTraderMode();
         }
       });
-      document.getElementById("voiceModeBtn").addEventListener("click", toggleVoiceMode);
+      document.getElementById("voiceModeBtn").addEventListener("click", () => {
+        if (!voiceConversationActive) armVoiceFollowUp(8000);
+        toggleVoiceMode();
+      });
       els.endVoiceButton.addEventListener("click", () => setVoiceConversationEnabled(false));
       document.getElementById("saveChatBtn").addEventListener("click", saveActiveChat);
       document.getElementById("renameChatBtn").addEventListener("click", renameActiveChat);
       document.getElementById("tutorialBtn").addEventListener("click", openTutorial);
       document.getElementById("exportBtn").addEventListener("click", exportChat);
       document.getElementById("sideVoiceBtn").addEventListener("click", () => {
+        if (!voiceConversationActive) armVoiceFollowUp(8000);
         toggleVoiceMode();
         closeSidebar();
       });
@@ -17410,6 +17512,7 @@ if (tgResult) {
       });
       document.getElementById("plusVoiceBtn").addEventListener("click", () => {
         closePlusMenu();
+        armVoiceFollowUp(8000);
         if (!settings.autoSpeak) toggleVoiceMode();
         else startVoiceListening();
       });
@@ -17786,7 +17889,7 @@ if (tgResult) {
   <button class="rewards-app-back" id="rewardsAppBack" type="button">← Back to app</button>
 </section>
 <script type="module" src="fair-launch-ui.js?v=1.38.27"></script>
-<script type="module" src="wallet-login-ui.js?v=1.81.247"></script>
+<script type="module" src="wallet-login-ui.js?v=1.81.248"></script>
   <script type="module" src="web-trial-ui.js"></script>
   <script type="module" src="jamd-credit-ui.js"></script>
   <script type="module" src="first-visit-ui.js"></script>

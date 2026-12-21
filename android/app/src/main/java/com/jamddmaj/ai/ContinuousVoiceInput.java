@@ -11,6 +11,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
+import android.os.SystemClock;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
@@ -18,10 +19,13 @@ import android.util.Log;
 import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.text.Normalizer;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Keeps one microphone capture alive while voice mode is listening and feeds the
@@ -47,6 +51,8 @@ final class ContinuousVoiceInput {
     private static final int MAX_QUEUE_FRAMES = 25; // 500 ms of pre-roll at most
     private static final long START_WATCHDOG_MS = 7000L;
     private static final long FINALIZE_QUIET_MS = 1000L;
+    private static final long WAKE_FOLLOWUP_MS = 8000L;
+    private static final Pattern WORD_PATTERN = Pattern.compile("[\\p{L}\\p{N}']+");
 
     private final Context context;
     private final Listener listener;
@@ -69,6 +75,10 @@ final class ContinuousVoiceInput {
     private final StringBuilder committedText = new StringBuilder();
     private String tentativeText = "";
     private Runnable finalizeRunnable;
+    private boolean wakeRequired;
+    private String[][] wakePhraseTokens = new String[0][];
+    private long freeListenUntil;
+    private boolean utteranceFollowUp;
 
     ContinuousVoiceInput(Context context, Listener listener) {
         this.context = context.getApplicationContext();
@@ -85,18 +95,24 @@ final class ContinuousVoiceInput {
         }
     }
 
-    boolean start(String requestedLanguage) {
+    boolean start(String requestedLanguage, String[] wakePhrases, boolean requireWake, long followUpMs) {
         final boolean[] started = new boolean[1];
-        runOnMainSync(() -> started[0] = startOnMain(requestedLanguage));
+        runOnMainSync(() -> started[0] = startOnMain(requestedLanguage, wakePhrases, requireWake, followUpMs));
         return started[0];
     }
 
-    private boolean startOnMain(String requestedLanguage) {
+    private boolean startOnMain(String requestedLanguage, String[] wakePhrases, boolean requireWake, long followUpMs) {
         if (active) return true;
         if (!isSupported(context)) return false;
             language = requestedLanguage == null || requestedLanguage.trim().isEmpty()
                 ? "en-US"
                 : requestedLanguage.trim();
+            wakePhraseTokens = requireWake ? normalizeWakePhrases(wakePhrases) : new String[0][];
+            wakeRequired = requireWake && wakePhraseTokens.length > 0;
+            freeListenUntil = wakeRequired && followUpMs > 0
+                ? SystemClock.elapsedRealtime() + Math.min(followUpMs, 15000L)
+                : 0L;
+            utteranceFollowUp = false;
 
             int minimum = AudioRecord.getMinBufferSize(
                 SAMPLE_RATE,
@@ -160,7 +176,9 @@ final class ContinuousVoiceInput {
             Thread capture = new Thread(this::captureLoop, "JamdVoiceCapture");
             captureThread = capture;
             capture.start();
-            Log.i(TAG, "started sampleRate=" + SAMPLE_RATE + " echoCancellation=" + aec);
+            Log.i(TAG, "started sampleRate=" + SAMPLE_RATE + " echoCancellation=" + aec
+                + " wakeRequired=" + wakeRequired + " wakePhrases=" + wakePhraseTokens.length
+                + " followUpMs=" + Math.max(0L, Math.min(followUpMs, 15000L)));
             startRecognitionSession();
             return true;
     }
@@ -498,13 +516,62 @@ final class ContinuousVoiceInput {
         Session session = currentSession;
         if (session == null || session.id != sessionId || !active || delivered) return;
         if (hasTranscriptText()) {
-            finishTranscript(sessionId, combinedTranscript());
+            if (finalizeText(sessionId, combinedTranscript())) return;
+            if (!active || delivered) return;
+            Session current = currentSession;
+            if (current == null || current.id != sessionId) return;
+            closeCurrentSession(false);
+            resetTranscriptState();
+            scheduleRestart(160L, false);
             return;
         }
         Log.i(TAG, "session=" + sessionId + " ended without a final result");
         closeCurrentSession(false);
         resetTranscriptState();
         scheduleRestart(160L, false);
+    }
+
+    private boolean finalizeText(int sessionId, String text) {
+        Session session = currentSession;
+        if (session == null || session.id != sessionId || !active || delivered) return false;
+        String transcript = text == null ? "" : text.trim();
+        if (transcript.isEmpty()) return false;
+        if (!wakeRequired) {
+            finishTranscript(sessionId, transcript);
+            return true;
+        }
+        long now = SystemClock.elapsedRealtime();
+        boolean followUp = utteranceFollowUp || now <= freeListenUntil;
+        WakeMatch match = extractWakeCommand(transcript, !followUp);
+        if (followUp) {
+            utteranceFollowUp = false;
+            if (match.matched) {
+                if (match.command.isEmpty()) {
+                    freeListenUntil = now + WAKE_FOLLOWUP_MS;
+                    Log.i(TAG, "session=" + sessionId + " wake only during follow-up");
+                    resetTranscriptState();
+                    return false;
+                }
+                finishTranscript(sessionId, match.command);
+                return true;
+            }
+            finishTranscript(sessionId, transcript);
+            return true;
+        }
+        if (!match.matched) {
+            Log.i(TAG, "session=" + sessionId + " ignored external speech characters=" + transcript.length());
+            resetTranscriptState();
+            return false;
+        }
+        if (match.command.isEmpty()) {
+            freeListenUntil = now + WAKE_FOLLOWUP_MS;
+            Log.i(TAG, "session=" + sessionId + " wake detected, waiting for command");
+            resetTranscriptState();
+            return false;
+        }
+        Log.i(TAG, "session=" + sessionId + " wake command characters=" + match.command.length());
+        finishTranscript(sessionId, match.command);
+        return true;
     }
 
     private void finishTranscript(int sessionId, String text) {
@@ -525,6 +592,7 @@ final class ContinuousVoiceInput {
         cancelFinalize();
         committedText.setLength(0);
         tentativeText = "";
+        utteranceFollowUp = false;
     }
 
     private void cancelFinalize() {
@@ -552,10 +620,102 @@ final class ContinuousVoiceInput {
             String transcript = combinedTranscript();
             if (!transcript.isEmpty()) {
                 Log.i(TAG, "session=" + sessionId + " quiet finalize characters=" + transcript.length());
-                finishTranscript(sessionId, transcript);
+                finalizeText(sessionId, transcript);
             }
         };
         mainHandler.postDelayed(finalizeRunnable, FINALIZE_QUIET_MS);
+    }
+
+    private void markFollowUpIfOpen() {
+        if (wakeRequired && !utteranceFollowUp && SystemClock.elapsedRealtime() <= freeListenUntil) {
+            utteranceFollowUp = true;
+        }
+    }
+
+    private WakeMatch extractWakeCommand(String transcript, boolean allowLeadingSpeech) {
+        if (transcript == null || transcript.isEmpty() || wakePhraseTokens.length == 0) {
+            return WakeMatch.NONE;
+        }
+        ArrayList<int[]> spans = new ArrayList<>();
+        ArrayList<String> tokens = transcriptTokens(transcript, spans);
+        if (tokens.isEmpty()) return WakeMatch.NONE;
+        for (String[] phrase : wakePhraseTokens) {
+            if (tokens.size() < phrase.length) continue;
+            int lastStart = allowLeadingSpeech ? tokens.size() - phrase.length : 0;
+            for (int start = 0; start <= lastStart; start += 1) {
+                boolean matches = true;
+                for (int index = 0; index < phrase.length; index += 1) {
+                    if (!phrase[index].equals(tokens.get(start + index))) {
+                        matches = false;
+                        break;
+                    }
+                }
+                if (!matches) continue;
+                int end = spans.get(start + phrase.length - 1)[1];
+                String remainder = transcript.substring(Math.min(end, transcript.length()));
+                remainder = remainder.replaceFirst("^[\\s,.;:!?¿¡\\-–—]+", "").trim();
+                return new WakeMatch(true, remainder);
+            }
+        }
+        return WakeMatch.NONE;
+    }
+
+    private static ArrayList<String> transcriptTokens(String text, ArrayList<int[]> spans) {
+        ArrayList<String> tokens = new ArrayList<>();
+        if (text == null || text.isEmpty()) return tokens;
+        Matcher matcher = WORD_PATTERN.matcher(text);
+        while (matcher.find()) {
+            tokens.add(normalizeWord(matcher.group()));
+            if (spans != null) spans.add(new int[]{matcher.start(), matcher.end()});
+        }
+        return tokens;
+    }
+
+    private static String normalizeWord(String word) {
+        String decomposed = Normalizer.normalize(word, Normalizer.Form.NFD);
+        StringBuilder result = new StringBuilder(decomposed.length());
+        for (int index = 0; index < decomposed.length(); index += 1) {
+            char character = decomposed.charAt(index);
+            int type = Character.getType(character);
+            if (type == Character.NON_SPACING_MARK || type == Character.COMBINING_SPACING_MARK) continue;
+            result.append(Character.toLowerCase(character));
+        }
+        return result.toString();
+    }
+
+    private static String[][] normalizeWakePhrases(String[] phrases) {
+        if (phrases == null || phrases.length == 0) return new String[0][];
+        ArrayList<String[]> deduplicated = new ArrayList<>();
+        for (String phrase : phrases) {
+            ArrayList<String> tokens = transcriptTokens(phrase, null);
+            if (tokens.isEmpty()) continue;
+            boolean duplicate = false;
+            for (String[] existing : deduplicated) {
+                if (existing.length != tokens.size()) continue;
+                boolean same = true;
+                for (int index = 0; index < existing.length; index += 1) {
+                    if (!existing[index].equals(tokens.get(index))) {
+                        same = false;
+                        break;
+                    }
+                }
+                if (same) {
+                    duplicate = true;
+                    break;
+                }
+            }
+            if (!duplicate) deduplicated.add(tokens.toArray(new String[0]));
+        }
+        for (int index = 1; index < deduplicated.size(); index += 1) {
+            String[] current = deduplicated.get(index);
+            int position = index - 1;
+            while (position >= 0 && deduplicated.get(position).length < current.length) {
+                deduplicated.set(position + 1, deduplicated.get(position));
+                position -= 1;
+            }
+            deduplicated.set(position + 1, current);
+        }
+        return deduplicated.toArray(new String[0][]);
     }
 
     private static String appendTail(CharSequence text, String segment) {
@@ -589,6 +749,17 @@ final class ContinuousVoiceInput {
             combined.append(cleaned);
         }
         return combined.toString();
+    }
+
+    private static final class WakeMatch {
+        static final WakeMatch NONE = new WakeMatch(false, "");
+        final boolean matched;
+        final String command;
+
+        WakeMatch(boolean matched, String command) {
+            this.matched = matched;
+            this.command = command == null ? "" : command;
+        }
     }
 
     private static final class Session {
@@ -630,6 +801,7 @@ final class ContinuousVoiceInput {
         @Override
         public void onBeginningOfSpeech() {
             if (markSignaled() == null) return;
+            markFollowUpIfOpen();
             cancelFinalize();
             Log.i(TAG, "session=" + sessionId + " speech started");
         }
@@ -659,7 +831,14 @@ final class ContinuousVoiceInput {
             String text = firstResult(results);
             Log.i(TAG, "session=" + sessionId + " results characters=" + text.length());
             if (!text.isEmpty()) {
-                finishTranscript(sessionId, text);
+                if (!finalizeText(sessionId, text)) {
+                    Session current = currentSession;
+                    if (active && !delivered && current != null && current.id == sessionId) {
+                        closeCurrentSession(false);
+                        resetTranscriptState();
+                        scheduleRestart(160L, false);
+                    }
+                }
             } else {
                 handleEndOfSession(sessionId);
             }
@@ -668,6 +847,7 @@ final class ContinuousVoiceInput {
         @Override
         public void onPartialResults(Bundle partialResults) {
             if (markSignaled() == null) return;
+            markFollowUpIfOpen();
             String text = firstResult(partialResults);
             if (text.isEmpty()) return;
             Log.i(TAG, "session=" + sessionId + " partial characters=" + text.length());
@@ -681,6 +861,7 @@ final class ContinuousVoiceInput {
         @Override
         public void onSegmentResults(Bundle segmentResults) {
             if (markSignaled() == null) return;
+            markFollowUpIfOpen();
             String text = firstResult(segmentResults);
             Log.i(TAG, "session=" + sessionId + " segment characters=" + text.length());
             if (text.isEmpty()) return;

@@ -60,7 +60,7 @@ test("the voice wrapper prefers the continuous engine and falls back on failure"
   assert.match(html, /wrapper\.continuous\.fallback/);
   assert.match(html, /this\.continuousActive/);
   assert.match(html, /this\.continuousDisabled/);
-  const start = html.indexOf("startContinuousVoiceInput({ language: this.lang })");
+  const start = html.indexOf("startContinuousVoiceInput({", html.indexOf("async run(runId"));
   const classic = html.indexOf("nativeSpeech.start({", start);
   assert.ok(start > 0 && classic > start, "continuous start should be tried before the classic fallback");
 });
@@ -72,4 +72,26 @@ test("barge-in monitoring requires a stronger, speech-like signal than broadband
   assert.match(monitor, /zeroCrossingRate\(/);
   assert.match(monitor, /rejected broadband signal/);
   assert.match(monitor, /speech detected rms=/);
+});
+
+test("external speech is ignored unless the user calls the assistant", () => {
+  assert.match(engine, /WAKE_FOLLOWUP_MS = 8000L/);
+  assert.match(engine, /start\(String requestedLanguage, String\[\] wakePhrases, boolean requireWake, long followUpMs\)/);
+  assert.match(engine, /normalizeWakePhrases/);
+  assert.match(engine, /extractWakeCommand/);
+  assert.match(engine, /ignored external speech characters=/);
+  assert.match(engine, /wake detected, waiting for command/);
+  assert.match(engine, /freeListenUntil/);
+  assert.match(plugin, /call\.getArray\("wakePhrases"\)/);
+  assert.match(plugin, /call\.getInt\("followUpMs", 0\)/);
+  assert.match(plugin, /wakePhrases\.toArray\(new String\[0\]\)/);
+  assert.match(html, /voiceWakeRequired: true/);
+  assert.match(html, /id="voiceWakeInput"/);
+  assert.match(html, /voiceFollowUpUntil/);
+  assert.match(html, /function armVoiceFollowUp/);
+  assert.match(html, /function voiceWakePhrasesForLanguage/);
+  assert.match(html, /"hey assistant"/);
+  assert.match(html, /wrapper\.run\.wake/);
+  assert.match(html, /wakeRequired: wakeEnabled/);
+  assert.match(html, /Noise protection: start with "Hey Assistant"/);
 });
