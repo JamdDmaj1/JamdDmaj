@@ -5368,7 +5368,7 @@
           <input id="liveWebInput" type="checkbox">
           Use paid live web search when current information may be needed
         </label>
-        <details class="advanced-settings">
+        <details class="advanced-settings" id="advancedConnection">
           <summary>Advanced connection and models</summary>
           <div class="advanced-content">
             <div class="warning">Manual keys are intended for advanced users. A public static page cannot completely hide a manually entered key.</div>
@@ -5452,7 +5452,7 @@
             <button class="pill-btn" id="importBackupBtn" type="button">Restore backup</button>
             <input id="backupFileInput" aria-label="Import a backup file" type="file" accept="application/json,.json" hidden>
           </div>
-          <div class="settings-section">
+          <div class="settings-section" id="cloudBackupSection">
             <div>
               <h3 id="cloudBackupTitle">Encrypted cloud backup</h3>
               <p id="cloudBackupText">Save conversations, projects, settings, and Learn progress automatically. Keep your recovery code somewhere private.</p>
@@ -5624,7 +5624,7 @@
       const MOBILE_OAUTH_URL = "jamddmaj://oauth";
       const MOBILE_GOOGLE_URL = "jamddmaj://google";
       const MOBILE_REWARDS_URL = "jamddmaj://rewards";
-let APP_VERSION = "1.81.251";
+let APP_VERSION = "1.81.252";
       const GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/JamdDmaj1/JamdDmaj/releases/latest";
       const DEFAULT_APK_URL = "https://github.com/JamdDmaj1/JamdDmaj/releases/latest/download/JamdDmaj-AI.apk";
       const BACKUP_API_URL = `${WEB_APP_URL}api/backup`;
@@ -5640,26 +5640,22 @@ let APP_VERSION = "1.81.251";
         normal: {
           en: {
             title: "What's new in JamdDmaj AI",
-            intro: "A calmer, faster voice mode that ignores background voices.",
+            intro: "A smarter assistant that knows the whole app and can open its options for you.",
             button: "Got it",
             items: [
-              ["Quiet microphone", "On supported Android devices, Jamd now captures your microphone once and feeds the on-device recognizer continuously. The repeated microphone beeps and stop/start cycles are gone, and the microphone indicator stays steady."],
-              ["Only wakes when called", "For English and Spanish voice, noise protection waits for 'Hey Assistant' to start a new turn, so TV and other background voices are ignored. Say the wake phrase with your question, or pause after it; after Jamd answers, you can reply naturally for 8 seconds. Turn it off in Settings."],
-              ["Faster turn-taking", "Voice turns now close about half a second after the recognizer reports the end of speech instead of waiting for a full second, so Jamd starts answering sooner."],
-              ["Steadier interruption", "Hands-free interruption now requires a stronger, speech-like signal, so background noise and TV are less likely to cut off a reply while your voice still can."],
-              ["More current answers", "Live lookup now also covers current roles such as coaches, chairmen, owners and managers. Voice mode also has an extra free-model fallback when the fast model is unavailable."]
+              ["Opens what you ask", "Ask Jamd to open Settings, any Settings section or option, or main destinations such as Markets, Futures, Assets, Learn, Wallet, Help and the Command Center. It opens the destination and highlights the exact control, even inside advanced or collapsed sections. It only opens and highlights: it does not change values, trade, sign or send."],
+              ["Knows the whole app", "The assistant now receives a verified map of all main screens, the seven Settings tabs, every setting field and option, the dialogs and the public website pages, plus a list of manual controls. It can explain what each option is for and where it lives, and it will not invent controls that are not in this build."],
+              ["Text or voice", "The same navigation works from the chat and from voice mode after the wake phrase. Direct requests are handled locally, so the result is immediate."]
             ]
           },
           es: {
             title: "Novedades de JamdDmaj AI",
-            intro: "Un modo de voz más tranquilo y rápido que ignora las voces de fondo.",
+            intro: "Un asistente más listo que conoce toda la app y puede abrir sus opciones por ti.",
             button: "Entendido",
             items: [
-              ["Micrófono silencioso", "En dispositivos Android compatibles, Jamd ahora captura el micrófono una sola vez y lo envía de forma continua al reconocedor en el dispositivo. Ya no se repiten los pitidos ni los ciclos de inicio y detención del micrófono, y el indicador permanece estable."],
-              ["Solo se activa cuando lo llamas", "En voz en inglés y español, la protección de ruido espera a que digas 'Hey Assistant' para iniciar un turno, de modo que la TV y otras voces de fondo se ignoran. Di la frase de activación con tu pregunta, o haz una pausa después; tras la respuesta de Jamd puedes contestar con naturalidad durante 8 segundos. Puedes desactivarla en Ajustes."],
-              ["Turnos más rápidos", "Los turnos de voz ahora se cierran aproximadamente medio segundo después de que el reconocedor detecta el final del habla, en lugar de esperar un segundo completo, así que Jamd empieza a responder antes."],
-              ["Interrupción más estable", "La interrupción manos libres ahora exige una señal más fuerte y parecida a la voz, por lo que el ruido de fondo y la TV tienen menos probabilidades de cortar una respuesta, mientras tu voz sigue pudiendo hacerlo."],
-              ["Respuestas más actuales", "La búsqueda en vivo ahora también cubre cargos actuales como entrenadores, presidentes de consejo, propietarios y gerentes. El modo voz además tiene un modelo gratuito adicional de respaldo cuando el modelo rápido no está disponible."]
+              ["Abre lo que pides", "Pide a Jamd que abra Ajustes, cualquiera de sus secciones u opciones, o destinos principales como Mercados, Futuros, Activos, Learn, Billetera, Ayuda y el Centro de comandos. Abre el destino y resalta el control exacto, incluso dentro de secciones avanzadas o plegadas. Solo abre y resalta: no cambia valores ni ejecuta operaciones, firmas o envíos."],
+              ["Conoce toda la app", "El asistente ahora recibe un mapa verificado de todas las pantallas principales, las siete pestañas de Ajustes, cada campo y opción de Ajustes, los diálogos y las páginas públicas de la web, además de una lista de controles manuales. Puede explicar qué hace cada opción y dónde está, y no inventará controles que no estén en esta versión."],
+              ["Texto o voz", "La misma navegación funciona desde el chat y desde el modo voz tras la frase de activación. Las órdenes directas se resuelven localmente, así que el resultado es inmediato."]
             ]
           }
         },
@@ -8578,13 +8574,21 @@ function createLearnNotificationCard() {
         renderSafeText(text, message.content || (message.streaming ? chatProgressText(message.progress) : ""));
         card.append(text);
         syncChatActivity(message, card);
-        if (!message.streaming && message.navigationTarget) {
-          const destination = productGuideEntries().find(entry => entry.id === message.navigationTarget);
-          if (destination && document.getElementById(destination.id)) {
-            const jump = makeMiniButton((resolvedLanguage() === "es" ? "Abrir " : "Open ") + destination.name,
-              () => document.getElementById(destination.id)?.click());
-            card.append(jump);
+        if (!message.streaming && (message.navigationAction || message.navigationTarget)) {
+          let jump = null;
+          const catalog = jamdAppCatalog();
+          const action = message.navigationAction && catalog?.getAction ? catalog.getAction(message.navigationAction) : null;
+          if (action) {
+            const actionName = resolvedLanguage() === "es" ? (action.titleEs || action.titleEn) : (action.titleEn || action.titleEs);
+            jump = makeMiniButton((resolvedLanguage() === "es" ? "Abrir " : "Open ") + actionName, () => executeAppNavigation(action.id));
+          } else if (message.navigationTarget) {
+            const destination = productGuideEntries().find(entry => entry.id === message.navigationTarget);
+            if (destination && document.getElementById(destination.id)) {
+              jump = makeMiniButton((resolvedLanguage() === "es" ? "Abrir " : "Open ") + destination.name,
+                () => document.getElementById(destination.id)?.click());
+            }
           }
+          if (jump) card.append(jump);
         }
         const phraseChips = createLearningPhraseChips(message);
         if (phraseChips) card.append(phraseChips);
@@ -11766,8 +11770,12 @@ async function openAppUpdateDownload() {
           if (localProductHelp) {
             assistantMessage.content = localProductHelp.text;
             assistantMessage.navigationTarget = localProductHelp.id;
+            assistantMessage.navigationAction = localProductHelp.action || null;
             assistantMessage.streaming = false;
-            persistChats();renderAll();return;
+            persistChats();
+            renderAll();
+            if (localProductHelp.autoOpen && localProductHelp.action) executeAppNavigation(localProductHelp.action);
+            return;
           }
           assistantMessage.progress = "lookup";
           updateLastMessage(assistantMessage);
@@ -12040,7 +12048,20 @@ async function openAppUpdateDownload() {
           {id:"settingsBtn",name:es?"Ajustes":"Settings",match:/\b(ajustes|settings|google|mensajes gratis|free messages|cuenta|account)\b/i,path:es?"Menú ☰ → Ajustes → Cuenta para Google y mensajes gratis. Apariencia, Memoria y Respaldo tienen sus propias pestañas.":"Menu ☰ → Settings → Account for Google and free messages. Appearance, Memory and Backup have separate tabs.",note:""}
         ];
       }
+      function jamdAppCatalog() {
+        return typeof window !== "undefined" && window.JamdAppCatalog ? window.JamdAppCatalog : null;
+      }
       function productGuideHelp(prompt, history = []) {
+        const catalog = jamdAppCatalog();
+        if (catalog) {
+          const command = catalog.resolveOpenCommand(prompt, { fallbackLanguage: resolvedLanguage() });
+          if (command) {
+            if (!catalog.actionAvailable(command.actionId, document)) {
+              return { id: null, text: catalog.unavailableText(command.language), action: null, autoOpen: false };
+            }
+            return { id: command.legacyId || null, text: command.text, action: command.actionId, autoOpen: true };
+          }
+        }
         const facts = productCapabilityHelp(prompt);
         if (facts) return facts;
         const followup = /^(?:y\s+|and\s+)?(?:qu[eé] (?:puedo|se puede) conectar|cu[aá]les? (?:puedo conectar|wallets|billeteras)|what can i connect|which wallets)(?:\s|[?¿.!]|$)/i.test(prompt.trim().replace(/^[¿?]+/,""));
@@ -12053,6 +12074,18 @@ async function openAppUpdateDownload() {
             ? "Puedes conectar Phantom y las extensiones compatibles que detecte tu navegador. En Android está la conexión móvil de Phantom.\n\nVe a Menú ☰ → Activos → Tu billetera externa → selecciona una billetera detectada → Conectar billetera. En incógnito debes permitir la extensión en ventanas privadas. Si no aparece ninguna, iniciar sesión con Google no instala ni detecta Phantom.\n\nLas operaciones Solana requieren una cuenta Solana compatible. La detección EVM permite consultar cuentas Ethereum/BNB; no implica soporte de swaps o futuros en esas redes. Conectar no mueve fondos ni activa el bot."
             : "You can connect Phantom and compatible extensions detected by your browser. Android also has Phantom mobile connection.\n\nGo to Menu ☰ → Assets → Your external wallet → choose a detected wallet → Connect wallet. Incognito requires extension permission for private windows. Google sign-in does not install or detect Phantom.\n\nSolana operations require a compatible Solana account. EVM detection allows Ethereum/BNB account viewing; it does not imply swaps or futures support on those networks. Connecting does not move funds or activate the bot."};
         }
+        if (catalog) {
+          const guide = catalog.resolveGuideQuestion(prompt, { fallbackLanguage: resolvedLanguage() });
+          if (guide) {
+            const oldWhere = /(d[oó]nde|c[oó]mo (?:llego|entro|abro|encuentro|voy)|no (?:lo |la )?(?:veo|encuentro)|ll[eé]vame|where|how (?:do i|to) (?:open|find|get|access)|can.?t find)/i.test(prompt);
+            const oldLanguage = /(d[oó]nde|c[oó]mo (?:llego|entro|abro|encuentro|voy)|no (?:lo |la )?(?:veo|encuentro)|ll[eé]vame)/i.test(prompt) ? "es" : resolvedLanguage();
+            const oldEntry = productGuideEntries(oldLanguage).find((item) => item.match.test(prompt));
+            if (!oldWhere || !oldEntry || oldEntry.id === "settingsBtn") {
+              if (!catalog.actionAvailable(guide.actionId, document)) return null;
+              return { id: guide.legacyId || null, text: guide.text, action: guide.actionId, autoOpen: false };
+            }
+          }
+        }
         if (!/(d[oó]nde|c[oó]mo (?:llego|entro|abro|encuentro|voy)|no (?:lo |la )?(?:veo|encuentro)|ll[eé]vame|where|how (?:do i|to) (?:open|find|get|access)|can.?t find)/i.test(prompt)) return null;
         const language = /(d[oó]nde|c[oó]mo|no (?:lo |la )?(?:veo|encuentro)|ll[eé]vame)/i.test(prompt) ? "es" : resolvedLanguage();
         const entry = productGuideEntries(language).find(item => item.match.test(prompt));
@@ -12064,7 +12097,9 @@ async function openAppUpdateDownload() {
       }
       function productGuideContext() {
         const items=productGuideEntries().filter(entry=>document.getElementById(entry.id));
-        return "Verified navigation map from this JamdDmaj build. These are UI facts, not live account/execution status. Never invent tabs, eligibility restrictions, balances or enabled trading. Prefer these exact routes over previous assistant guesses. On small screens the sidebar is behind Menu ☰ and has its own scrollbar. Navigation only; never claim an action was performed without a real result.\n"+items.map(entry=>entry.name+": "+entry.path+" "+entry.note).join("\n");
+        const base = "Verified navigation map from this JamdDmaj build. These are UI facts, not live account/execution status. Never invent tabs, eligibility restrictions, balances or enabled trading. Prefer these exact routes over previous assistant guesses. On small screens the sidebar is behind Menu ☰ and has its own scrollbar. Navigation only; never claim an action was performed without a real result.\n"+items.map(entry=>entry.name+": "+entry.path+" "+entry.note).join("\n");
+        const catalog = jamdAppCatalog();
+        return catalog?.buildAppKnowledge ? `${base}\n\n${catalog.buildAppKnowledge()}` : base;
       }
       function productCapabilityFacts() {
         return `Authoritative JamdDmaj build facts; these supersede inaccurate old assistant replies, not live account checks.
@@ -14232,7 +14267,7 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
           if (container) container.dataset.settingsPanelContent = panel;
         };
         [
-          "languageInput", "personalityInput", "voiceInput", "voiceStyleInput",
+          "languageInput", "personalityInput", "voiceInput", "speechLanguageInput", "voiceStyleInput",
           "responseLengthInput", "creativityInput", "systemPromptInput", "autoSpeakInput",
           "voiceStreamingInput", "voiceBargeInInput", "voiceWakeInput",
           "liveWebInput", "allowImagesInput"
@@ -14286,9 +14321,10 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
 for (const eventName of ["pointerdown","keydown","touchstart"]) {
   window.addEventListener(eventName, () => { settingsUserActive = true; }, { once: true, passive: true });
 }
-function openSettings(focusSection = "") {
-  // Never open from page initialisation: only after a real user gesture.
-  if (!settingsUserActive) return;
+function openSettings(focusSection = "", options = {}) {
+  // Never open from page initialisation: only after a real user gesture,
+  // or from an explicit assistant navigation command.
+  if (!settingsUserActive && !options?.explicit) return;
         els.apiKey.value = getApiKey();
         els.rememberKey.checked = settings.rememberKey;
         els.chatModel.value = settings.chatModel;
@@ -14330,10 +14366,114 @@ function openSettings(focusSection = "") {
         initGoogleAccount();
         els.settings.showModal();
         showSettingsPanel(settingsPanelForFocus(focusSection));
-        if (localStorage.getItem(STORAGE.settingsCoach) !== "true" && document.documentElement.dataset.accountOnboarding !== "true") {
+        if (!options?.suppressCoach && localStorage.getItem(STORAGE.settingsCoach) !== "true" && document.documentElement.dataset.accountOnboarding !== "true") {
           settingsCoachIndex = 0;
           setTimeout(showSettingsCoachStep, 180);
         }
+      }
+
+      let appNavigationHighlightElement = null;
+      let appNavigationHighlightTimer = 0;
+      function ensureAppNavigationStyles() {
+        if (document.getElementById("appNavigationStyles")) return;
+        const style = document.createElement("style");
+        style.id = "appNavigationStyles";
+        style.textContent = `
+          .assistant-nav-focus {
+            outline: 2px solid var(--accent-2, #8b5cf6) !important;
+            outline-offset: 4px !important;
+            border-radius: 12px;
+            box-shadow: 0 0 0 5px rgba(139, 92, 246, 0.16) !important;
+            transition: outline-color 160ms ease, box-shadow 160ms ease;
+          }
+          @media (prefers-reduced-motion: reduce) {
+            .assistant-nav-focus { transition: none; }
+          }
+        `;
+        document.head.append(style);
+      }
+      function clearAppNavigationHighlight() {
+        if (appNavigationHighlightTimer) {
+          clearTimeout(appNavigationHighlightTimer);
+          appNavigationHighlightTimer = 0;
+        }
+        appNavigationHighlightElement?.classList?.remove("assistant-nav-focus");
+        appNavigationHighlightElement = null;
+      }
+      function appNavigationBlockedByAccessGate() {
+        const gate = document.getElementById("first-visit-access");
+        return Boolean(gate && (gate.open || gate.hasAttribute?.("open")));
+      }
+      function dismissDialogsForAppNavigation(keepDialog = null) {
+        if (appNavigationBlockedByAccessGate()) return false;
+        document.querySelectorAll("dialog[open]").forEach((dialog) => {
+          if (dialog === keepDialog || dialog.id === "first-visit-access") return;
+          try { dialog.close(); } catch {}
+        });
+        return true;
+      }
+      function focusAppNavigationTarget(target) {
+        if (!target) return false;
+        clearAppNavigationHighlight();
+        const details = target.closest?.("details");
+        if (details) details.open = true;
+        const container = target.closest?.(".field, .check-row") || target;
+        ensureAppNavigationStyles();
+        container.classList.add("assistant-nav-focus");
+        appNavigationHighlightElement = container;
+        appNavigationHighlightTimer = setTimeout(() => {
+          container.classList.remove("assistant-nav-focus");
+          if (appNavigationHighlightElement === container) appNavigationHighlightElement = null;
+          appNavigationHighlightTimer = 0;
+        }, 6000);
+        setTimeout(() => {
+          try { target.scrollIntoView({ block: "center", behavior: "smooth" }); } catch {}
+        }, 80);
+        return true;
+      }
+      function appNavigationFailure() {
+        showToast(resolvedLanguage() === "es"
+          ? "No pude abrir esa opción desde esta pantalla."
+          : "I could not open that option from this screen.");
+        return false;
+      }
+      function executeAppNavigation(actionId) {
+        const catalog = jamdAppCatalog();
+        const action = catalog?.getAction?.(actionId);
+        if (!action) return appNavigationFailure();
+        if (appNavigationBlockedByAccessGate()) return appNavigationFailure();
+        if (action.type === "click") {
+          let target = null;
+          for (const selector of [action.target, ...(action.fallbackTargets || [])].filter(Boolean)) {
+            target = document.querySelector(selector);
+            if (target) break;
+          }
+          if (!target) return appNavigationFailure();
+          if (!dismissDialogsForAppNavigation()) return appNavigationFailure();
+          if (typeof closeSidebar === "function") closeSidebar();
+          try {
+            target.click();
+          } catch {
+            return appNavigationFailure();
+          }
+          return true;
+        }
+        if (!["settings-root", "settings-panel", "settings-focus"].includes(action.type)) return appNavigationFailure();
+        if (typeof closeSidebar === "function") closeSidebar();
+        if (!els.settings.open) {
+          if (!dismissDialogsForAppNavigation()) return appNavigationFailure();
+          openSettings("", { explicit: true, suppressCoach: true });
+        }
+        if (!els.settings.open) return appNavigationFailure();
+        if (action.type !== "settings-root") {
+          showSettingsPanel(action.panel || "ai");
+        }
+        if (action.type === "settings-focus") {
+          const target = action.selector ? document.querySelector(action.selector) : action.field ? document.getElementById(action.field) : null;
+          if (!target) return appNavigationFailure();
+          if (!focusAppNavigationTarget(target)) return appNavigationFailure();
+        }
+        return true;
       }
 
       function showSettingsCoachStep() {
@@ -17893,10 +18033,11 @@ if (tgResult) {
   <button class="rewards-app-back" id="rewardsAppBack" type="button">← Back to app</button>
 </section>
 <script type="module" src="fair-launch-ui.js?v=1.38.27"></script>
-<script type="module" src="wallet-login-ui.js?v=1.81.251"></script>
+<script type="module" src="wallet-login-ui.js?v=1.81.252"></script>
   <script type="module" src="web-trial-ui.js"></script>
   <script type="module" src="jamd-credit-ui.js"></script>
   <script type="module" src="first-visit-ui.js"></script>
+  <script type="module" src="app-catalog.js?v=1.81.252"></script>
   <script type="module" src="command-center.js"></script>
 </body>
 </html>
