@@ -1,6 +1,6 @@
 # JamdDmaj Evidence Compass
 
-Version 1.81.255 adds the Evidence Compass (Brújula de Evidencia): a
+Version 1.81.256 adds the Evidence Compass (Brújula de Evidencia): a
 topic-agnostic lens that turns a live search into an honest map of what was
 found, how fresh and varied it is, and what is missing. It works for ordinary
 subjects, emerging subjects, and names that return no relevant sources.
@@ -52,7 +52,13 @@ world-first; it implements that combination for JamdDmaj.
    topic (a deliberately stricter heuristic than matching any passing mention
    in article content; discards are shown in the card), deduplicates URLs and
    rejects non-http links. Bing news redirect URLs are resolved to the
-   publisher domain before domains are counted and links are rendered.
+   publisher domain before domains are counted and links are rendered. Matching
+   is Unicode-aware: Chinese, Japanese and Korean titles use overlapping
+   character bigrams, other non-Latin scripts use case- and accent-normalized
+   substring matching, and Latin words use word-prefix matching. Single-character
+   topics such as "X" or "癌" are accepted. If every topic word is a common
+   stopword (for example a topic literally called "new"), the raw word is still
+   required in the title instead of accepting every result.
 5. It computes:
    - **source coverage**: number of relevant results, independent domains and
      source kinds (reference, news, research, institutional, video, web);
@@ -105,9 +111,13 @@ English patterns include:
   next steps (original name, synonyms, primary sources, another language).
 - Sources are shown with a short excerpt and a link for the user to verify.
   Snippets are leads, not verified facts.
-- Private-looking queries (seed phrase, mnemonic, private key, password,
-  email/wallet patterns) are blocked by `/api/live` before any provider call,
-  including in `horizon` mode. This is a necessary limit on "any topic".
+- Queries that look like credentials are blocked by `/api/live` before any
+  provider call, including in `horizon` mode: possessive or assignment-style
+  seed phrase/mnemonic/private-key/password text, email addresses, long hex
+  keys, long base58 strings and common API-key prefixes. The detector is
+  heuristic; it deliberately allows ordinary subjects such as seed germination,
+  password managers, "what is a password", "qué es una clave privada" and
+  Bitcoin seed-phrase explainers. This is a necessary limit on "any topic".
 - The Evidence button is omitted on local navigation/agent/identity replies
   and on evidence replies themselves, to avoid noise.
 
@@ -126,7 +136,9 @@ English patterns include:
 
 - Module tests: parsing commands, cleaning questions, relevant/irrelevant
   results, domains, dates, freshness, temporal signal, gaps, singular/plural, no
-  results, blocked URLs, broad coverage, knowledge text.
+  results, blocked URLs, broad coverage, knowledge text, Unicode/character
+  matching and single-character topics. Credential detection has explicit
+  blocked-secret tests and allowed-topic tests.
 - API tests: horizon mode forces a search for a static topic, normal mode
   stays unchanged, private queries never reach providers.
 - Browser (headless Edge, mocked /api/live for determinism): card on a

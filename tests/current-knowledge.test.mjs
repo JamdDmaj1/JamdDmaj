@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {knowledgeLookupPlan,knowledgeCapabilityReply} from '../lib/current-knowledge.js';
+import {knowledgeLookupPlan,knowledgeCapabilityReply,isPrivateKnowledgeQuery} from '../lib/current-knowledge.js';
 const now=new Date('2026-10-31T12:00:00Z');
 test('current office holders trigger a lookup without requiring the word current',()=>{
  const p=knowledgeLookupPlan('quien es el presidente de Estados Unidos?',[],now);
@@ -30,6 +30,37 @@ test('ordinary and historical questions do not falsely claim live lookup; sensit
  for(const q of ['busca mi PASSWORD secreta','busca mi correo test@example.com','precio 4WMnKm3KvLEHiw8tVFTynka8jBYvwekM2BpZz9iyyBjr']){
   const p=knowledgeLookupPlan(q);assert.equal(p.kind,'private-query');assert.equal(p.query,'');
  }
+});
+test('credential detection blocks real secrets and assignments but allows seed and password topics',()=>{
+ for(const q of [
+  'seed germination',
+  'password manager best practices',
+  'what is a password',
+  'how to create a strong password',
+  'mnemonic memory techniques',
+  'bitcoin seed phrase explained',
+  'frase semilla explicación',
+  '¿qué es una clave privada?',
+  'semillas de girasol',
+  'The password is important',
+  'The seed phrase is a list of words'
+ ]) assert.equal(isPrivateKnowledgeQuery(q),false,q);
+ for(const q of [
+  'my seed phrase is alpha beta',
+  'mi frase semilla es alpha beta',
+  'seed phrase: abandon ability able',
+  'mi contraseña es alpha beta',
+  'my password is hunter2',
+  'The seed phrase is abandon ability able about above absent',
+  'The password is hunter2',
+  'busca mi PASSWORD secreta',
+  'busca mi correo test@example.com',
+  'private key: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+  'sk-proj-abcdefghijklmnopqrstuvwxyz123456',
+  'precio 4WMnKm3KvLEHiw8tVFTynka8jBYvwekM2BpZz9iyyBjr'
+ ]) assert.equal(isPrivateKnowledgeQuery(q),true,q);
+ assert.equal(knowledgeLookupPlan('últimas noticias de seed germination').kind,'current');
+ assert.equal(knowledgeLookupPlan('últimas noticias de password manager').kind,'current');
 });
 test('source context is bounded as untrusted and failure cannot be presented as verified',async()=>{
  const html=await readFile(new URL('../index.html',import.meta.url),'utf8'),live=await readFile(new URL('../api/live.js',import.meta.url),'utf8');

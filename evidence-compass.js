@@ -126,7 +126,7 @@ function cleanTopic(raw) {
   value = value.replace(/\s+/g, " ");
   value = value.replace(/^(?:de|sobre|acerca\s+de|del?|on|for|about|regarding|of)\s+/i, "").trim();
   if (!value || /^(?:de|del|sobre|acerca\s+de|para|en|on|for|about|regarding|of|the|a|an|el|la|los|las|un|una)$/i.test(value.trim())) return "";
-  if (value.length < 2) return "";
+  if (!value) return "";
   if (value.length > MAX_TOPIC) value = value.slice(0, MAX_TOPIC).trim();
   return value;
 }
@@ -235,21 +235,58 @@ const TOPIC_STOP_WORDS = new Set([
   "informacion"
 ]);
 
-function relevantTokens(topic) {
-  return [...new Set(normalizeText(topic).split(" ").filter((token) => token.length >= 2 && !TOPIC_STOP_WORDS.has(token)))];
+const CJK_CHAR_REGEX = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/u;
+const CJK_STOP_GRAMS = new Set([
+  "什么", "是什", "怎么", "如何", "哪个", "哪些", "为何", "是否", "请问", "关于", "最新", "今天", "新闻", "消息",
+  "とは", "です", "ます", "について", "무엇", "어떤", "대한", "관련", "최신", "뉴스"
+]);
+
+function normalizeForMatching(value) {
+  return String(value ?? "")
+    .normalize("NFD")
+    .replace(/\p{M}+/gu, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+function relevanceTerms(topic) {
+  const raw = normalizeForMatching(topic).split(" ").filter(Boolean);
+  const terms = [];
+  for (const token of raw) {
+    if (token.length < 2 || TOPIC_STOP_WORDS.has(token) || CJK_STOP_GRAMS.has(token)) continue;
+    if (CJK_CHAR_REGEX.test(token)) {
+      // Chinese, Japanese and Korean are often written without spaces. Search
+      // for overlapping character bigrams instead of discarding the topic.
+      const characters = [...token];
+      for (let index = 0; index < characters.length - 1; index += 1) {
+        const gram = characters[index] + characters[index + 1];
+        if (!CJK_STOP_GRAMS.has(gram)) terms.push(gram);
+      }
+    } else {
+      terms.push(token);
+    }
+  }
+  if (!terms.length) {
+    // All words were stopwords (for example a topic literally called "new").
+    // Require a real title match rather than accepting every result.
+    return [...new Set(raw)].slice(0, 16);
+  }
+  return [...new Set(terms)].slice(0, 24);
 }
 
 function isRelevantResult(topic, result) {
-  const tokens = relevantTokens(topic);
-  if (!tokens.length) return true;
+  const terms = relevanceTerms(topic);
+  if (!terms.length) return false;
   // Title-level matching is deliberately stricter than matching the full
   // extracted article content: a passing mention inside an unrelated film
   // article or search snippet must not count as a source on the topic.
-  const haystack = normalizeText(result?.title || result?.url || "");
-  return tokens.some((token) => {
-    const stem = token.length >= 5 ? token.replace(/(?:es|s)$/i, "") : token;
-    const re = new RegExp(`(?:^|[^a-z0-9])${stem.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[a-z0-9]*`);
-    return re.test(haystack);
+  const haystack = normalizeForMatching(result?.title || result?.url || "");
+  return terms.some((term) => {
+    if (/[^\x00-\x7F]/.test(term)) return haystack.includes(term);
+    const stem = term.length >= 5 ? term.replace(/(?:es|s)$/i, "") : term;
+    const escaped = stem.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`(?:^|[^\\p{L}\\p{N}])${escaped}[\\p{L}\\p{N}]*`, "u").test(haystack);
   });
 }
 
@@ -558,7 +595,7 @@ export function buildEvidenceKnowledge() {
   return [
     "EVIDENCE COMPASS — UNIVERSAL LIVE EVIDENCE LENS (verified build capability):",
     "- The local client can run a topic-agnostic live search and show a deterministic evidence card for any topic, including a brand-new or not-yet-indexed subject. It is available from the Evidence button on ordinary assistant replies and via explicit chat commands such as 'brújula de evidencia de <tema>' / 'evidence compass for <topic>', 'estado de la evidencia sobre <tema>', or 'how established is <topic>'.",
-    "- It asks /api/live for mode horizon (a forced live search for general topics), then filters out sources whose title is not lexically relevant to the topic. Bing news redirects are resolved to the publisher domain. The card shows coverage of the search (counts of relevant sources/domains and source kinds), freshness from publication dates, a cautious temporal signal (recent sources only, recent activity, older sources included, or insufficient dates), coverage gaps, and short excerpts plus links. Scores describe what this search found at that moment; they are not truth scores, ratings of source quality, or proof of absence. Recent page dates do not prove a topic is new. Never present them as certainty.",
+    "- It asks /api/live for mode horizon (a forced live search for general topics), then filters out sources whose title is not lexically relevant to the topic (Unicode-aware, including CJK and other non-Latin scripts). Bing news redirects are resolved to the publisher domain. The card shows coverage of the search (counts of relevant sources/domains and source kinds), freshness from publication dates, a cautious temporal signal (recent sources only, recent activity, older sources included, or insufficient dates), coverage gaps, and short excerpts plus links. Scores describe what this search found at that moment; they are not truth scores, ratings of source quality, or proof of absence. Recent page dates do not prove a topic is new. Never present them as certainty.",
     "- If no relevant sources are found, it says the search found no relevant sources and does not imply the topic is false or nonexistent. A missing result may mean a very new topic, another spelling/language, or no indexed sources. The card suggests primary sources or another search. Do not invent facts, sources, dates or a verdict to fill the gap.",
     "- The model itself cannot run this lookup. The client runs it before the login/model path and the results are deterministic. Do not claim to have performed an evidence search unless the card is actually present. Explain the capability accurately, including that coverage, freshness and temporal signals are heuristics over the retrieved sources, not a certification.",
     "- Private-looking queries (for example seed phrase, private key, password, email or wallet-address patterns) are blocked by the server and never sent to search providers. This lens is topic-level; it does not publish private chats or build a public wiki."

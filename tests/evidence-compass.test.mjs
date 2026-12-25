@@ -29,7 +29,10 @@ test("evidence commands parse any topic in Spanish and English", () => {
     ["What's the evidence for cold fusion?", "cold fusion", "en"],
     ["how established is photosynthesis?", "photosynthesis", "en"],
     ["evidence map for DeepSeek Harness", "DeepSeek Harness", "en"],
-    ["knowledge horizon: un tema completamente nuevo", "un tema completamente nuevo", "en"]
+    ["knowledge horizon: un tema completamente nuevo", "un tema completamente nuevo", "en"],
+    ["brújula de evidencia de 量子力学", "量子力学", "es"],
+    ["brújula de evidencia de X", "X", "es"],
+    ["evidence compass for X", "X", "en"]
   ];
   for (const [text, topic, language] of cases) {
     const parsed = api.parseEvidenceCommand(text);
@@ -47,6 +50,7 @@ test("ordinary questions become clean topics without losing the subject", () => 
   assert.equal(api.topicFromQuestion("¿Cómo funciona la fotosíntesis?").topic, "la fotosíntesis");
   assert.equal(api.topicFromQuestion("cuéntame sobre los agujeros negros").topic, "los agujeros negros");
   assert.equal(api.topicFromQuestion("What is a newly invented thing?").topic, "a newly invented thing");
+  assert.equal(api.topicFromQuestion("What is X?").topic, "X");
   assert.equal(api.topicFromQuestion("dime sobre DeepSeek Harness").topic, "DeepSeek Harness");
   assert.equal(api.topicFromQuestion("Explain how photosynthesis works.").topic, "how photosynthesis works");
   assert.equal(api.topicFromQuestion("   ").topic, "");
@@ -180,6 +184,37 @@ test("title relevance rejects passing mentions and Bing news redirects resolve t
   assert.equal(publisher.url, "https://example.org/news/photosynthesis");
   assert.equal(publisher.kind, "news");
   assert.ok(report.sources.some((source) => source.domain === "youtube.com" && source.kind === "video"));
+});
+
+test("non-Latin and stopword-only topics require a real title match instead of accepting every result", () => {
+  const cases = [
+    ["量子力学", "量子力学 - 维基百科"],
+    ["人工智能 最新进展", "人工智能最新进展综述"],
+    ["人工知能", "人工知能 - Wikipedia"],
+    ["인공지능", "인공지능 - 위키백과"],
+    ["Путин", "Владимир Путин — Википедия"],
+    ["كرة القدم", "كرة القدم - ويكيبيديا"],
+    ["τεχνητή νοημοσύνη", "Τεχνητή νοημοσύνη - Βικιπαίδεια"],
+    ["癌", "癌 - 维基百科"],
+    ["AI", "AI regulation news"],
+    ["new", "What’s new in the universe"]
+  ];
+  for (const [topic, relevantTitle] of cases) {
+    const report = api.buildEvidenceReport(REPORT_OPTIONS(topic, [
+      result(relevantTitle, "https://example.org/relevant", "web_result", "2026-12-20T00:00:00Z"),
+      result("Unrelated article about sports results", "https://example.org/irrelevant", "web_result", "2026-12-20T00:00:00Z")
+    ], "en"));
+    assert.equal(report.coverage.count, 1, topic);
+    assert.equal(report.coverage.rawCount, 2, topic);
+    assert.equal(report.coverage.discarded, 1, topic);
+    assert.equal(report.sources[0].title, relevantTitle, topic);
+  }
+  const ai = api.buildEvidenceReport(REPORT_OPTIONS("AI", [
+    result("OpenAI company news", "https://example.org/openai", "web_result", "2026-12-20T00:00:00Z"),
+    result("AI regulation news", "https://example.org/ai", "web_result", "2026-12-20T00:00:00Z")
+  ], "en"));
+  assert.equal(ai.coverage.count, 1);
+  assert.equal(ai.sources[0].title, "AI regulation news");
 });
 
 test("the prompt knowledge is explicit about limits, privacy and non-existence", () => {
