@@ -4,7 +4,7 @@ import {
   isServiceConfigured,
   jsonResponse
 } from "../lib/server.js";
-import { knowledgeLookupPlan } from "../lib/current-knowledge.js";
+import { isPrivateKnowledgeQuery, knowledgeLookupPlan } from "../lib/current-knowledge.js";
 import {
   buildLiveContext,
   isNewsIntent,
@@ -63,19 +63,30 @@ export default async function handler(request) {
   if (!query) return jsonResponse(request, { ok: true, source: "free-live-search", query, context: "", results: [] });
 
   const plan = knowledgeLookupPlan(query);
-  if (["capabilities", "clarify-country", "private-query"].includes(plan.kind)) {
+  const horizonMode = input?.mode === "horizon";
+  if (plan.kind === "private-query" || (horizonMode && isPrivateKnowledgeQuery(query))) {
+    return jsonResponse(request, {
+      ok: true,
+      source: "free-live-search",
+      query,
+      context: "",
+      results: [],
+      ...(horizonMode ? { blocked: "private" } : {})
+    });
+  }
+  if (!horizonMode && ["capabilities", "clarify-country"].includes(plan.kind)) {
     return jsonResponse(request, { ok: true, source: "free-live-search", query, context: "", results: [] });
   }
 
-  const youtubeIntent = hasYouTubeIntent(query);
-  const needsWebLookup = plan.needsLookup || youtubeIntent || shouldUseFallbackLookup(query);
+  const youtubeIntent = !horizonMode && hasYouTubeIntent(query);
+  const needsWebLookup = horizonMode || plan.needsLookup || youtubeIntent || shouldUseFallbackLookup(query);
   if (!needsWebLookup) {
     return jsonResponse(request, { ok: true, source: "free-live-search", query, context: "", results: [] });
   }
 
   try {
     const depth = input?.depth === "deep" ? "deep" : "standard";
-    const lookupQuery = plan.needsLookup && plan.query ? plan.query : query;
+    const lookupQuery = horizonMode ? query : (plan.needsLookup && plan.query ? plan.query : query);
     let results = [];
     let webInfo = null;
 

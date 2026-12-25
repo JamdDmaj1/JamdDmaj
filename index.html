@@ -5650,7 +5650,7 @@
       const MOBILE_OAUTH_URL = "jamddmaj://oauth";
       const MOBILE_GOOGLE_URL = "jamddmaj://google";
       const MOBILE_REWARDS_URL = "jamddmaj://rewards";
-let APP_VERSION = "1.81.253";
+let APP_VERSION = "1.81.254";
       const GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/JamdDmaj1/JamdDmaj/releases/latest";
       const DEFAULT_APK_URL = "https://github.com/JamdDmaj1/JamdDmaj/releases/latest/download/JamdDmaj-AI.apk";
       const BACKUP_API_URL = `${WEB_APP_URL}api/backup`;
@@ -5666,22 +5666,22 @@ let APP_VERSION = "1.81.253";
         normal: {
           en: {
             title: "What's new in JamdDmaj AI",
-            intro: "A reversible agent: preview, confirm and undo safe changes.",
+            intro: "Evidence Compass: sources, freshness and gaps for any topic, even a brand-new one.",
             button: "Got it",
             items: [
-              ["Changes with a receipt", "Ask Jamd to change supported voice or appearance settings — for example, \"put the theme in dark mode\", \"turn off noise protection\" or \"change the voice to Emma\". It shows the exact before → after preview first and changes nothing until you press Apply (or say \"yes\")."],
-              ["Undo that respects you", "Every applied change becomes a receipt with Undo and a local history in Settings → AI → AI changes. Say \"undo the last change\" or press Undo. If you changed that setting yourself afterward, Undo refuses to overwrite your newer value."],
-              ["Safe by design", "Only 15 allowlisted, reversible settings can be changed. It never touches paid web search, paid images, API keys, models, accounts, wallets, trading, signing, sending, backups, exports or deletions. Questions, ambiguous requests and compound orders are not auto-executed. It works in English and Spanish, by text and voice."]
+              ["A lens for any topic", "Tap Evidence on an assistant answer or type \"brújula de evidencia de …\" / \"evidence compass for …\". Jamd runs a live search and shows relevant sources, coverage, dates, source kinds, gaps and next steps. It works for any subject, including new or invented names."],
+              ["New topics do not get invented answers", "If few sources exist, or none are relevant, the card says so plainly. No relevant results does not mean something is false or nonexistent. It suggests primary sources, synonyms or another language instead of filling the gap with guesses."],
+              ["Transparent about its limits", "Coverage, freshness and novelty are heuristics about this live search, not truth scores. Low-relevance results are discarded; links and short excerpts are shown for you to check. Refresh the card to search again."]
             ]
           },
           es: {
             title: "Novedades de JamdDmaj AI",
-            intro: "Un agente reversible: vista previa, confirmación y Deshacer para cambios seguros.",
+            intro: "Brújula de Evidencia: fuentes, frescura y vacíos para cualquier tema, incluso uno recién aparecido.",
             button: "Entendido",
             items: [
-              ["Cambios con recibo", "Pide a Jamd que cambie ajustes compatibles de voz o apariencia; por ejemplo, «pon el tema en oscuro», «desactiva la protección de ruido» o «cambia la voz a Emma». Primero ves la vista previa exacta antes → después y no cambia nada hasta que pulsas Aplicar (o dices «sí»)."],
-              ["Deshacer que te respeta", "Cada cambio aplicado queda como un recibo con Deshacer y un historial local en Ajustes → IA → Cambios de la IA. Di «deshaz el último cambio» o pulsa Deshacer. Si después cambiaste ese ajuste tú mismo, Deshacer se niega a sobrescribir tu valor más reciente."],
-              ["Seguro por diseño", "Solo pueden cambiarse 15 ajustes seguros y reversibles de la lista blanca. No toca la búsqueda web de pago, las imágenes de pago, claves API, modelos, cuentas, billeteras, trading, firmas, envíos, backups, exportaciones ni borrados. Las preguntas, ambigüedades y órdenes compuestas no se ejecutan automáticamente. Funciona en inglés y español, por texto y voz."]
+              ["Una lente para cualquier tema", "Toca Evidencia en una respuesta del asistente o escribe «brújula de evidencia de …». Jamd hace una búsqueda en vivo y muestra fuentes relevantes, cobertura, fechas, tipos de fuente, vacíos y pasos para profundizar. Funciona con cualquier tema, incluidos nombres nuevos o inventados."],
+              ["Lo nuevo no se rellena con inventos", "Si hay pocas fuentes o ninguna es relevante, lo dice claramente. Que no haya resultados no significa que algo sea falso o no exista. Propone fuentes primarias, sinónimos u otro idioma en vez de rellenar el hueco con suposiciones."],
+              ["Transparente con sus límites", "La cobertura, la frescura y la novedad son heurísticas sobre esa búsqueda en vivo, no notas de verdad. Los resultados de baja relación se descartan; se muestran enlaces y extractos breves para que los compruebes. Puedes actualizar la tarjeta para volver a buscar."]
             ]
           }
         },
@@ -8619,6 +8619,8 @@ function createLearnNotificationCard() {
         }
         const agentReceipt = createAgentReceiptElement(message.agentProposal);
         if (agentReceipt) card.append(agentReceipt);
+        const evidenceCompassCard = createEvidenceCompassElement(message.evidenceCompass, message);
+        if (evidenceCompassCard) card.append(evidenceCompassCard);
         const phraseChips = createLearningPhraseChips(message);
         if (phraseChips) card.append(phraseChips);
         const inlineVisuals = createLearningInlineVisuals(message);
@@ -8630,6 +8632,10 @@ function createLearnNotificationCard() {
           actions.append(makeMiniButton("Copy", () => copyText(message.content)));
           if (message.role === "assistant" && ("speechSynthesis" in window || getNativePlugin("TextToSpeech"))) {
         actions.append(makeMiniButton("Listen", () => speak(message.content, { message })));
+          }
+          if (message.role === "assistant") {
+            const evidenceButton = evidenceButtonForMessage(message);
+            if (evidenceButton) actions.append(evidenceButton);
           }
           if (message.generatedImages?.length) {
             actions.append(makeMiniButton("Download", () => downloadImage(message.generatedImages[0])));
@@ -11694,7 +11700,7 @@ async function openAppUpdateDownload() {
         } else if (pendingInterruption) {
           lastInterruption = null;
         }
-        const localProductHelp = !resumeContinuation && !imageGenerationMode && !pendingImages.length && !pendingTextFiles.length ? ((typeof resolveLocalAgentTurn === "function" ? resolveLocalAgentTurn(prompt) : null) || productGuideHelp(prompt, getCurrentChat()?.messages || [])) : null;
+        const localProductHelp = !resumeContinuation && !imageGenerationMode && !pendingImages.length && !pendingTextFiles.length ? ((typeof resolveLocalAgentTurn === "function" ? resolveLocalAgentTurn(prompt) : null) || (typeof resolveEvidenceLocalTurn === "function" ? resolveEvidenceLocalTurn(prompt) : null) || productGuideHelp(prompt, getCurrentChat()?.messages || [])) : null;
         const localVoiceIdentity = typeof localVoiceIdentityReply === "function" && !resumeContinuation && !imageGenerationMode && !pendingImages.length && !pendingTextFiles.length ? localVoiceIdentityReply(prompt) : "";
         // Check before clearing the composer, saving a turn or starting credit use.
         // A remembered Google profile is not a server-verified session.
@@ -11791,9 +11797,14 @@ async function openAppUpdateDownload() {
           if (localVoiceIdentity) {
             assistantMessage.content = localVoiceIdentity;
             assistantMessage.streaming = false;
+            assistantMessage.localAgentReply = true;
             persistChats();
             renderAll();
             if (settings.autoSpeak) await speakAssistantReply(assistantMessage);
+            return;
+          }
+          if (localProductHelp?.evidenceRequest) {
+            await completeEvidenceRequest(localProductHelp.evidenceRequest, assistantMessage, { speak: true });
             return;
           }
           if (localProductHelp?.agentTurn) {
@@ -11801,6 +11812,7 @@ async function openAppUpdateDownload() {
             assistantMessage.content = agentOutcome.text;
             assistantMessage.navigationTarget = null;
             assistantMessage.navigationAction = null;
+            assistantMessage.localAgentReply = true;
             if (agentOutcome.proposal) assistantMessage.agentProposal = agentOutcome.proposal;
             assistantMessage.streaming = false;
             persistChats();
@@ -11814,6 +11826,7 @@ async function openAppUpdateDownload() {
             assistantMessage.content = localProductHelp.text;
             assistantMessage.navigationTarget = localProductHelp.id;
             assistantMessage.navigationAction = localProductHelp.action || null;
+            assistantMessage.localAgentReply = true;
             assistantMessage.streaming = false;
             persistChats();
             renderAll();
@@ -12603,6 +12616,349 @@ async function openAppUpdateDownload() {
         return card;
       }
 
+      function evidenceCompassApi() {
+        return typeof window !== "undefined" ? (window.JamdEvidenceCompass || null) : null;
+      }
+
+      function evidenceUi(language = "en") {
+        const es = language === "es";
+        return {
+          title: es ? "Brújula de evidencia" : "Evidence compass",
+          searching: es ? "Buscando fuentes en vivo para «{topic}»…" : "Searching live sources for “{topic}”…",
+          live: es ? "Búsqueda en vivo" : "Live search",
+          coverage: es ? "Cobertura de fuentes" : "Source coverage",
+          freshness: es ? "Frescura" : "Freshness",
+          novelty: es ? "Señal temporal" : "Temporal signal",
+          gapsTitle: es ? "Límites y vacíos" : "Limits and gaps",
+          sourcesTitle: es ? "Fuentes relevantes" : "Relevant sources",
+          moreSources: es ? "Ver todas las fuentes" : "Show all sources",
+          suggestionsTitle: es ? "Para profundizar" : "To go deeper",
+          update: es ? "Actualizar" : "Refresh",
+          updating: es ? "Actualizando…" : "Refreshing…",
+          updated: es ? "Evidencia actualizada." : "Evidence refreshed.",
+          noSources: es ? "No se localizaron fuentes relevantes en esta búsqueda." : "No relevant sources were found in this search.",
+          noGaps: es ? "No se detectaron vacíos con estas reglas; igualmente, abre las fuentes y verifica." : "No gaps were detected by these rules; still open the sources and verify.",
+          footer: es ? "Mide lo que localizó esta búsqueda en vivo, no la verdad de las afirmaciones ni si algo existe. Abre y verifica las fuentes." : "Measures what this live search found, not the truth of claims or whether something exists. Open and verify the sources.",
+          blocked: es ? "No envié este tema a la búsqueda porque parece contener datos privados o credenciales." : "I did not send this topic to search because it looks like it may contain private data or credentials.",
+          error: es ? "No pude completar la consulta en vivo. Inténtalo de nuevo." : "I could not complete the live lookup. Try again.",
+          rateLimited: es ? "La búsqueda en vivo está temporalmente limitada. Inténtalo de nuevo más tarde." : "Live search is temporarily rate-limited. Try again later.",
+          unavailable: es ? "La búsqueda en vivo no está disponible en este momento." : "Live search is not available right now.",
+          undated: es ? "sin fecha" : "undated"
+        };
+      }
+
+      function evidenceErrorText(error, language = "en") {
+        const ui = evidenceUi(language);
+        const status = Number(error?.status || 0);
+        if (status === 429) return ui.rateLimited;
+        if (status === 503) return ui.unavailable;
+        return ui.error;
+      }
+
+      function evidenceFormatDate(value, language = "en") {
+        const date = new Date(value);
+        if (!Number.isFinite(date.getTime())) return "";
+        try {
+          return new Intl.DateTimeFormat(language === "es" ? "es-ES" : "en-US", { year: "numeric", month: "short", day: "numeric" }).format(date);
+        } catch {
+          return date.toLocaleDateString();
+        }
+      }
+
+      async function fetchEvidenceReport(topic, language = "en") {
+        const api = evidenceCompassApi();
+        if (!api) throw new Error("Evidence compass API is not available");
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 25000);
+        try {
+          const response = await fetch(FREE_LIVE_API_URL, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-JamdDmaj-Device": getDeviceId(),
+              "X-JamdDmaj-Version": APP_VERSION
+            },
+            body: JSON.stringify({ query: String(topic).slice(0, 500), mode: "horizon", depth: "standard" }),
+            signal: controller.signal
+          });
+          if (!response.ok) {
+            const error = new Error(`Evidence live HTTP ${response.status}`);
+            error.status = response.status;
+            throw error;
+          }
+          const data = await response.json();
+          if (data?.blocked === "private") return { blocked: true };
+          return { report: api.buildEvidenceReport({ topic, language, payload: data }) };
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
+      async function completeEvidenceRequest(request, message, options = {}) {
+        if (!message || !request?.topic) return;
+        const api = evidenceCompassApi();
+        const language = request.language === "es" ? "es" : "en";
+        const ui = evidenceUi(language);
+        message.evidenceCompassAttempt = true;
+        delete message.evidenceCompass;
+        message.streaming = true;
+        message.content = ui.searching.replace("{topic}", request.topic);
+        persistChats();
+        renderAll();
+        try {
+          const result = await fetchEvidenceReport(request.topic, language);
+          if (result.blocked) {
+            message.content = ui.blocked;
+          } else {
+            message.evidenceCompass = result.report;
+            message.content = api.summarizeEvidenceReport(result.report);
+          }
+        } catch (error) {
+          message.content = evidenceErrorText(error, language);
+        }
+        message.streaming = false;
+        persistChats();
+        renderAll();
+        if (options.speak && settings.autoSpeak) await speakAssistantReply(message);
+      }
+
+      async function runEvidenceFromQuestion(question) {
+        const api = evidenceCompassApi();
+        if (!api) return;
+        const parsed = api.topicFromQuestion(question, { fallbackLanguage: resolvedLanguage() });
+        if (!parsed.topic) return;
+        const chat = ensureCurrentChat();
+        if (!chat) return;
+        const message = { role: "assistant", content: "", time: new Date().toISOString(), streaming: true };
+        chat.messages.push(message);
+        chat.updatedAt = new Date().toISOString();
+        persistChats();
+        renderAll();
+        await completeEvidenceRequest(parsed, message, { speak: false });
+      }
+
+      async function refreshEvidenceMessage(message) {
+        const api = evidenceCompassApi();
+        const report = message?.evidenceCompass;
+        if (!api || !report || message._evidenceRefreshBusy) return;
+        message._evidenceRefreshBusy = true;
+        const language = report.language === "es" ? "es" : "en";
+        const ui = evidenceUi(language);
+        try {
+          const result = await fetchEvidenceReport(report.topic, language);
+          if (result.blocked) {
+            showToast(ui.blocked);
+          } else {
+            message.evidenceCompass = result.report;
+            message.content = api.summarizeEvidenceReport(result.report);
+            showToast(ui.updated);
+          }
+        } catch (error) {
+          showToast(evidenceErrorText(error, language));
+        }
+        message._evidenceRefreshBusy = false;
+        persistChats();
+        renderAll();
+      }
+
+      function resolveEvidenceLocalTurn(prompt) {
+        const api = evidenceCompassApi();
+        if (!api) return null;
+        const parsed = api.parseEvidenceCommand(prompt, { fallbackLanguage: resolvedLanguage() });
+        if (!parsed) return null;
+        return { id: null, text: "", speak: true, evidenceRequest: parsed };
+      }
+
+      function evidenceButtonForMessage(message) {
+        const api = evidenceCompassApi();
+        if (!api || !message || message.role !== "assistant" || message.streaming || !message.content) return null;
+        if (message.navigationAction || message.navigationTarget || message.agentProposal || message.localAgentReply || message.evidenceCompass || message.evidenceCompassAttempt) return null;
+        const chat = getCurrentChat();
+        if (!chat) return null;
+        const index = chat.messages.indexOf(message);
+        if (index <= 0) return null;
+        const previousUser = [...chat.messages.slice(0, index)].reverse().find((item) => item?.role === "user" && typeof item.content === "string" && item.content.trim().length >= 6);
+        if (!previousUser) return null;
+        const question = String(previousUser.content).replace(/\n\nAttached file:[\s\S]*$/i, "").trim();
+        if (!question) return null;
+        const language = api.detectLanguage(question, resolvedLanguage());
+        if (!api.topicFromQuestion(question, { fallbackLanguage: language }).topic) return null;
+        const button = makeMiniButton(language === "es" ? "Evidencia" : "Evidence", () => { void runEvidenceFromQuestion(question); });
+        button.title = language === "es"
+          ? "Ver un mapa de fuentes, frescura y vacíos para este tema"
+          : "See a map of sources, freshness and gaps for this topic";
+        return button;
+      }
+
+      function createEvidenceCompassElement(report, message = null) {
+        const api = evidenceCompassApi();
+        if (!api || !report?.coverage || !report?.topic) return null;
+        const language = report.language === "es" ? "es" : "en";
+        const ui = evidenceUi(language);
+        const card = document.createElement("div");
+        card.className = "evidence-compass";
+        card.dataset.coverage = report.coverage.key || "none";
+        card.dataset.novelty = report.novelty?.key || "unknown";
+        card.setAttribute("role", "group");
+        card.setAttribute("aria-label", `${ui.title}: ${report.topic}`);
+
+        const head = document.createElement("div");
+        head.className = "evidence-head";
+        const kicker = document.createElement("div");
+        kicker.className = "evidence-kicker";
+        kicker.textContent = ui.title;
+        const when = document.createElement("div");
+        when.className = "evidence-when";
+        when.textContent = `${ui.live} · ${evidenceFormatDate(report.generatedAt, language)}`;
+        head.append(kicker, when);
+        card.append(head);
+
+        const topic = document.createElement("div");
+        topic.className = "evidence-topic";
+        topic.textContent = report.topic;
+        card.append(topic);
+
+        const badges = document.createElement("div");
+        badges.className = "evidence-badges";
+        for (const [label, value] of [
+          [ui.coverage, report.coverage.label],
+          [ui.freshness, report.freshness?.label || ""],
+          [ui.novelty, report.novelty?.label || ""]
+        ]) {
+          if (!value) continue;
+          const badge = document.createElement("span");
+          badge.className = "evidence-badge";
+          const strong = document.createElement("strong");
+          strong.textContent = `${label}:`;
+          badge.append(strong, document.createTextNode(` ${value}`));
+          badges.append(badge);
+        }
+        card.append(badges);
+
+        const count = report.coverage.count || 0;
+        const domains = report.coverage.domains || 0;
+        const parts = [];
+        parts.push(language === "es" ? `${count} ${count === 1 ? "fuente relevante" : "fuentes relevantes"}` : `${count} ${count === 1 ? "relevant source" : "relevant sources"}`);
+        parts.push(language === "es" ? `${domains} ${domains === 1 ? "dominio" : "dominios"}` : `${domains} ${domains === 1 ? "domain" : "domains"}`);
+        if (report.coverage.datedCount) parts.push(language === "es" ? `${report.coverage.datedCount} con fecha` : `${report.coverage.datedCount} with dates`);
+        if (report.coverage.discarded) parts.push(language === "es" ? `${report.coverage.discarded} descartado${report.coverage.discarded === 1 ? "" : "s"} por baja relación` : `${report.coverage.discarded} left out for low relevance`);
+        const metrics = document.createElement("div");
+        metrics.className = "evidence-metrics";
+        metrics.textContent = parts.join(" · ");
+        card.append(metrics);
+
+        const gapsSection = document.createElement("section");
+        gapsSection.className = "evidence-section";
+        const gapsTitle = document.createElement("h4");
+        gapsTitle.textContent = ui.gapsTitle;
+        gapsSection.append(gapsTitle);
+        if (report.gaps?.length) {
+          const list = document.createElement("ul");
+          list.className = "evidence-gaps";
+          for (const gap of report.gaps) {
+            const item = document.createElement("li");
+            item.textContent = gap;
+            list.append(item);
+          }
+          gapsSection.append(list);
+        } else {
+          const none = document.createElement("p");
+          none.className = "evidence-no-gaps";
+          none.textContent = ui.noGaps;
+          gapsSection.append(none);
+        }
+        card.append(gapsSection);
+
+        const sourcesSection = document.createElement("section");
+        sourcesSection.className = "evidence-section";
+        const sourcesTitle = document.createElement("h4");
+        sourcesTitle.textContent = ui.sourcesTitle;
+        sourcesSection.append(sourcesTitle);
+        const sourceItems = (report.sources || []).map((source) => {
+          const item = document.createElement("li");
+          item.className = "evidence-source";
+          const link = document.createElement("a");
+          link.className = "evidence-source-title";
+          link.href = source.url;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.textContent = source.title || source.domain;
+          const meta = document.createElement("div");
+          meta.className = "evidence-source-meta";
+          meta.textContent = [
+            source.domain,
+            source.kindLabel || api.getEvidenceKindLabel(source.kind, language),
+            source.published ? evidenceFormatDate(source.published, language) : ui.undated
+          ].filter(Boolean).join(" · ");
+          item.append(link, meta);
+          if (source.snippet) {
+            const snippet = document.createElement("p");
+            snippet.className = "evidence-source-snippet";
+            snippet.textContent = source.snippet;
+            item.append(snippet);
+          }
+          return item;
+        });
+        if (!sourceItems.length) {
+          const none = document.createElement("p");
+          none.className = "evidence-no-sources";
+          none.textContent = ui.noSources;
+          sourcesSection.append(none);
+        } else {
+          const top = document.createElement("ul");
+          top.className = "evidence-sources";
+          for (const item of sourceItems.slice(0, 3)) top.append(item);
+          sourcesSection.append(top);
+          if (sourceItems.length > 3) {
+            const more = document.createElement("details");
+            more.className = "evidence-more";
+            const summary = document.createElement("summary");
+            summary.textContent = `${ui.moreSources} (${sourceItems.length})`;
+            const rest = document.createElement("ul");
+            rest.className = "evidence-sources evidence-sources-rest";
+            for (const item of sourceItems.slice(3)) rest.append(item);
+            more.append(summary, rest);
+            sourcesSection.append(more);
+          }
+        }
+        card.append(sourcesSection);
+
+        if (report.suggestions?.length) {
+          const suggestionsSection = document.createElement("section");
+          suggestionsSection.className = "evidence-section";
+          const suggestionsTitle = document.createElement("h4");
+          suggestionsTitle.textContent = ui.suggestionsTitle;
+          const list = document.createElement("ul");
+          list.className = "evidence-suggestions";
+          for (const suggestion of report.suggestions) {
+            const item = document.createElement("li");
+            item.textContent = suggestion;
+            list.append(item);
+          }
+          suggestionsSection.append(suggestionsTitle, list);
+          card.append(suggestionsSection);
+        }
+
+        const footer = document.createElement("div");
+        footer.className = "evidence-footer";
+        footer.textContent = ui.footer;
+        card.append(footer);
+
+        if (message) {
+          const actions = document.createElement("div");
+          actions.className = "evidence-actions";
+          const refresh = makeMiniButton(ui.update, async () => {
+            refresh.disabled = true;
+            refresh.textContent = ui.updating;
+            await refreshEvidenceMessage(message);
+          });
+          refresh.classList.add("evidence-refresh-btn");
+          actions.append(refresh);
+          card.append(actions);
+        }
+        return card;
+      }
+
       function productGuideEntries(language = resolvedLanguage()) {
         const es = language === "es";
         return [
@@ -12671,7 +13027,8 @@ async function openAppUpdateDownload() {
         const catalog = jamdAppCatalog();
         const map = catalog?.buildAppKnowledge ? `${base}\n\n${catalog.buildAppKnowledge()}` : base;
         const reversibleAgent = typeof window !== "undefined" && window.JamdAgentActions?.buildAgentKnowledge ? window.JamdAgentActions.buildAgentKnowledge() : "";
-        return reversibleAgent ? `${map}\n\n${reversibleAgent}` : map;
+        const evidenceCompass = typeof window !== "undefined" && window.JamdEvidenceCompass?.buildEvidenceKnowledge ? window.JamdEvidenceCompass.buildEvidenceKnowledge() : "";
+        return [map, reversibleAgent, evidenceCompass].filter(Boolean).join("\n\n");
       }
       function productCapabilityFacts() {
         return `Authoritative JamdDmaj build facts; these supersede inaccurate old assistant replies, not live account checks.
@@ -18657,13 +19014,44 @@ if (tgResult) {
   .agent-history-meta { color: var(--muted); font-size: .7rem; }
   .agent-history-empty { color: var(--muted); font-size: .88rem; padding: 12px 0; }
 </style>
+<style id="evidenceCompassStyle">
+  .evidence-compass { display: grid; gap: 10px; margin-top: 10px; padding: 12px; border: 1px solid var(--line); border-left: 3px solid var(--accent-2); border-radius: 14px; background: color-mix(in srgb, var(--panel-2) 80%, transparent); }
+  .evidence-compass[data-coverage="none"] { border-left-color: var(--danger); }
+  .evidence-compass[data-coverage="narrow"] { border-left-color: #f59e0b; }
+  .evidence-compass[data-coverage="broad"] { border-left-color: var(--success); }
+  .evidence-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px; }
+  .evidence-kicker { color: var(--accent-2); font-size: .68rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+  .evidence-when { color: var(--muted); font-size: .68rem; }
+  .evidence-topic { font-size: 1rem; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
+  .evidence-badges { display: flex; flex-wrap: wrap; gap: 5px; }
+  .evidence-badge { display: inline-flex; flex-wrap: wrap; gap: 3px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel-2); color: var(--muted); font-size: .68rem; line-height: 1.35; }
+  .evidence-badge strong { color: var(--text); font-weight: 700; }
+  .evidence-metrics { color: var(--muted); font-size: .74rem; line-height: 1.4; }
+  .evidence-section { display: grid; gap: 5px; }
+  .evidence-section h4 { margin: 0; color: var(--muted); font-size: .7rem; letter-spacing: .05em; text-transform: uppercase; }
+  .evidence-gaps, .evidence-suggestions { display: grid; gap: 4px; margin: 0; padding-left: 18px; font-size: .82rem; line-height: 1.45; }
+  .evidence-no-gaps, .evidence-no-sources { margin: 0; color: var(--muted); font-size: .82rem; line-height: 1.45; }
+  .evidence-sources { display: grid; gap: 7px; list-style: none; margin: 0; padding: 0; }
+  .evidence-source { padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--panel-solid) 40%, transparent); }
+  .evidence-source-title { display: inline; color: var(--text); font-size: .84rem; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+  .evidence-source-meta { margin-top: 2px; color: var(--muted); font-size: .68rem; line-height: 1.4; overflow-wrap: anywhere; }
+  .evidence-source-snippet { margin: 4px 0 0; color: var(--muted); font-size: .78rem; line-height: 1.4; }
+  .evidence-more summary { width: fit-content; cursor: pointer; color: var(--accent-2); font-size: .77rem; font-weight: 700; }
+  .evidence-more .evidence-sources { margin-top: 7px; }
+  .evidence-footer { padding-top: 8px; border-top: 1px solid var(--line); color: var(--muted); font-size: .69rem; line-height: 1.4; }
+  .evidence-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+  .evidence-actions .mini-action { padding: 6px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel-2); color: var(--text); font-size: .76rem; font-weight: 700; }
+  .evidence-actions .mini-action:hover { background: var(--accent-soft); color: var(--text); }
+  .evidence-actions .mini-action:disabled { opacity: .55; }
+</style>
 <script type="module" src="fair-launch-ui.js?v=1.38.27"></script>
-<script type="module" src="wallet-login-ui.js?v=1.81.253"></script>
+<script type="module" src="wallet-login-ui.js?v=1.81.254"></script>
   <script type="module" src="web-trial-ui.js"></script>
   <script type="module" src="jamd-credit-ui.js"></script>
   <script type="module" src="first-visit-ui.js"></script>
-  <script type="module" src="app-catalog.js?v=1.81.253"></script>
-  <script type="module" src="agent-actions.js?v=1.81.253"></script>
+  <script type="module" src="app-catalog.js?v=1.81.254"></script>
+  <script type="module" src="agent-actions.js?v=1.81.254"></script>
+  <script type="module" src="evidence-compass.js?v=1.81.254"></script>
   <script type="module" src="command-center.js"></script>
 </body>
 </html>

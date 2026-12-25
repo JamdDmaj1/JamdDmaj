@@ -87,3 +87,55 @@ test("live endpoint skips lookups for non-query requests and rejects invalid JSO
     Object.assign(process.env, originalEnv);
   }
 });
+
+test("horizon mode searches any static topic, never private secrets, and leaves normal mode unchanged", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalEnv = { ...process.env };
+  let providerCalls = 0;
+  const emptyFeed = "<rss version=\"2.0\"><channel></channel></rss>";
+  Object.assign(process.env, {
+    OPENROUTER_API_KEY: "test",
+    UPSTASH_REDIS_REST_URL: "https://redis.test",
+    UPSTASH_REDIS_REST_TOKEN: "test"
+  });
+  globalThis.fetch = async (url) => {
+    const target = String(url);
+    if (target.includes("redis.test")) return Response.json([{ result: [1, 1, 1, 1, 1] }]);
+    providerCalls += 1;
+    if (target.includes("wikipedia.org")) return Response.json({ query: { pages: {} } });
+    if (target.startsWith("https://www.bing.com/news")) return new Response(emptyFeed, { status: 200 });
+    if (target.startsWith("https://www.bing.com/")) return new Response(BING_XML, { status: 200 });
+    if (target.startsWith("https://news.google.com/")) return new Response(emptyFeed, { status: 200 });
+    throw new TypeError(`unexpected fetch: ${target}`);
+  };
+  try {
+    const normal = await handler(makeRequest({ query: "photosynthesis" }));
+    assert.equal(normal.status, 200);
+    assert.deepEqual((await normal.json()).results, []);
+    assert.equal(providerCalls, 0, "normal static questions keep their old no-lookup behavior");
+
+    const horizon = await handler(makeRequest({ query: "photosynthesis", mode: "horizon" }));
+    assert.equal(horizon.status, 200);
+    const horizonData = await horizon.json();
+    assert.equal(horizonData.ok, true);
+    assert.equal(horizonData.query, "photosynthesis");
+    assert.ok(providerCalls > 0);
+    assert.ok(horizonData.results.length >= 1);
+    assert.ok(horizonData.results.every((result) => typeof result.url === "string" && result.url.startsWith("https://")));
+    assert.ok(horizonData.retrievedAt);
+
+    const callsBeforePrivate = providerCalls;
+    const blocked = await handler(makeRequest({ query: "my seed phrase is alpha beta", mode: "horizon" }));
+    assert.equal(blocked.status, 200);
+    const blockedData = await blocked.json();
+    assert.deepEqual(blockedData.results, []);
+    assert.equal(blockedData.blocked, "private");
+    assert.equal(providerCalls, callsBeforePrivate, "private-looking queries must not be sent to providers");
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const key of Object.keys(process.env)) {
+      if (!(key in originalEnv)) delete process.env[key];
+    }
+    Object.assign(process.env, originalEnv);
+  }
+});

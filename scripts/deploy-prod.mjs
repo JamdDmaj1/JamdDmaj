@@ -90,7 +90,7 @@ try {
   run("git worktree add --detach \"" + worktree + "\" HEAD");
   mkdirSync(join(worktree, ".vercel"), { recursive: true });
   copyFileSync(join(ROOT, ".vercel", "project.json"), join(worktree, ".vercel", "project.json"));
-  const deploy = spawnSync("npx --yes vercel@latest deploy --prod --yes", {
+  const deploy = spawnSync("npx --yes vercel@latest deploy --prod --yes --archive=tgz", {
     cwd: worktree,
     shell: true,
     stdio: "inherit"

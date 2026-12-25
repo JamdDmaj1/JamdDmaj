@@ -45,6 +45,7 @@ const assets = [
   "command-center.js",
   "app-catalog.js",
   "agent-actions.js",
+  "evidence-compass.js",
   "candlesticks.js",
   "learn-cafe.jpg",
   "learn-station.jpg",
