@@ -44,6 +44,7 @@ const assets = [
   "jamd-credit-ui.js",
   "command-center.js",
   "app-catalog.js",
+  "agent-actions.js",
   "candlesticks.js",
   "learn-cafe.jpg",
   "learn-station.jpg",

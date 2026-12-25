@@ -5394,6 +5394,16 @@
             </div>
           </div>
         </details>
+        <section class="settings-section" id="agentChangesSection">
+          <div>
+            <h3 id="agentChangesTitle">AI changes</h3>
+            <p id="agentChangesText">Review the safe settings the assistant changed in this browser. Every applied change has a receipt with Undo when its value has not changed since.</p>
+          </div>
+          <div class="data-actions">
+            <button class="pill-btn" id="agentActivityBtn" type="button">View AI changes</button>
+          </div>
+          <p class="backup-status" id="agentChangesStatus"></p>
+        </section>
         <section class="settings-section" id="accountSection">
           <div>
             <h3 id="syncAccountTitle">Account and progress</h3>
@@ -5511,6 +5521,22 @@
     </form>
   </dialog>
 
+  <dialog id="agentActivityDialog" class="agent-activity-dialog">
+    <form method="dialog">
+      <div class="dialog-head">
+        <h2 id="agentActivityTitle">AI changes</h2>
+        <button class="icon-btn" value="close" aria-label="Close AI changes" type="submit">×</button>
+      </div>
+      <div class="dialog-body">
+        <p class="agent-activity-intro" id="agentActivityIntro">Each safe change the assistant made in this browser appears here with its receipt. Undo only restores a value that still matches the applied receipt.</p>
+        <div id="agentActivityList" class="agent-activity-list"></div>
+      </div>
+      <div class="dialog-actions">
+        <button class="pill-btn" value="close" type="submit">Close</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="tutorialDialog">
     <form method="dialog">
       <div class="dialog-head">
@@ -5624,7 +5650,7 @@
       const MOBILE_OAUTH_URL = "jamddmaj://oauth";
       const MOBILE_GOOGLE_URL = "jamddmaj://google";
       const MOBILE_REWARDS_URL = "jamddmaj://rewards";
-let APP_VERSION = "1.81.252";
+let APP_VERSION = "1.81.253";
       const GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/JamdDmaj1/JamdDmaj/releases/latest";
       const DEFAULT_APK_URL = "https://github.com/JamdDmaj1/JamdDmaj/releases/latest/download/JamdDmaj-AI.apk";
       const BACKUP_API_URL = `${WEB_APP_URL}api/backup`;
@@ -5640,22 +5666,22 @@ let APP_VERSION = "1.81.252";
         normal: {
           en: {
             title: "What's new in JamdDmaj AI",
-            intro: "A smarter assistant that knows the whole app and can open its options for you.",
+            intro: "A reversible agent: preview, confirm and undo safe changes.",
             button: "Got it",
             items: [
-              ["Opens what you ask", "Ask Jamd to open Settings, any Settings section or option, or main destinations such as Markets, Futures, Assets, Learn, Wallet, Help and the Command Center. It opens the destination and highlights the exact control, even inside advanced or collapsed sections. It only opens and highlights: it does not change values, trade, sign or send."],
-              ["Knows the whole app", "The assistant now receives a verified map of all main screens, the seven Settings tabs, every setting field and option, the dialogs and the public website pages, plus a list of manual controls. It can explain what each option is for and where it lives, and it will not invent controls that are not in this build."],
-              ["Text or voice", "The same navigation works from the chat and from voice mode after the wake phrase. Direct requests are handled locally, so the result is immediate."]
+              ["Changes with a receipt", "Ask Jamd to change supported voice or appearance settings — for example, \"put the theme in dark mode\", \"turn off noise protection\" or \"change the voice to Emma\". It shows the exact before → after preview first and changes nothing until you press Apply (or say \"yes\")."],
+              ["Undo that respects you", "Every applied change becomes a receipt with Undo and a local history in Settings → AI → AI changes. Say \"undo the last change\" or press Undo. If you changed that setting yourself afterward, Undo refuses to overwrite your newer value."],
+              ["Safe by design", "Only 15 allowlisted, reversible settings can be changed. It never touches paid web search, paid images, API keys, models, accounts, wallets, trading, signing, sending, backups, exports or deletions. Questions, ambiguous requests and compound orders are not auto-executed. It works in English and Spanish, by text and voice."]
             ]
           },
           es: {
             title: "Novedades de JamdDmaj AI",
-            intro: "Un asistente más listo que conoce toda la app y puede abrir sus opciones por ti.",
+            intro: "Un agente reversible: vista previa, confirmación y Deshacer para cambios seguros.",
             button: "Entendido",
             items: [
-              ["Abre lo que pides", "Pide a Jamd que abra Ajustes, cualquiera de sus secciones u opciones, o destinos principales como Mercados, Futuros, Activos, Learn, Billetera, Ayuda y el Centro de comandos. Abre el destino y resalta el control exacto, incluso dentro de secciones avanzadas o plegadas. Solo abre y resalta: no cambia valores ni ejecuta operaciones, firmas o envíos."],
-              ["Conoce toda la app", "El asistente ahora recibe un mapa verificado de todas las pantallas principales, las siete pestañas de Ajustes, cada campo y opción de Ajustes, los diálogos y las páginas públicas de la web, además de una lista de controles manuales. Puede explicar qué hace cada opción y dónde está, y no inventará controles que no estén en esta versión."],
-              ["Texto o voz", "La misma navegación funciona desde el chat y desde el modo voz tras la frase de activación. Las órdenes directas se resuelven localmente, así que el resultado es inmediato."]
+              ["Cambios con recibo", "Pide a Jamd que cambie ajustes compatibles de voz o apariencia; por ejemplo, «pon el tema en oscuro», «desactiva la protección de ruido» o «cambia la voz a Emma». Primero ves la vista previa exacta antes → después y no cambia nada hasta que pulsas Aplicar (o dices «sí»)."],
+              ["Deshacer que te respeta", "Cada cambio aplicado queda como un recibo con Deshacer y un historial local en Ajustes → IA → Cambios de la IA. Di «deshaz el último cambio» o pulsa Deshacer. Si después cambiaste ese ajuste tú mismo, Deshacer se niega a sobrescribir tu valor más reciente."],
+              ["Seguro por diseño", "Solo pueden cambiarse 15 ajustes seguros y reversibles de la lista blanca. No toca la búsqueda web de pago, las imágenes de pago, claves API, modelos, cuentas, billeteras, trading, firmas, envíos, backups, exportaciones ni borrados. Las preguntas, ambigüedades y órdenes compuestas no se ejecutan automáticamente. Funciona en inglés y español, por texto y voz."]
             ]
           }
         },
@@ -6576,6 +6602,7 @@ let APP_VERSION = "1.81.252";
         telegramCooldownMinutes: "jamdV3TelegramCooldownMinutes",
         publicPaper: "jamdV5PublicPaper",
         memories: "jamdV4ExplicitMemories",
+        agentChanges: "jamdV1AgentChanges",
         accountProfile: "jamdV4AccountProfile"
       };
 
@@ -8590,6 +8617,8 @@ function createLearnNotificationCard() {
           }
           if (jump) card.append(jump);
         }
+        const agentReceipt = createAgentReceiptElement(message.agentProposal);
+        if (agentReceipt) card.append(agentReceipt);
         const phraseChips = createLearningPhraseChips(message);
         if (phraseChips) card.append(phraseChips);
         const inlineVisuals = createLearningInlineVisuals(message);
@@ -11665,7 +11694,7 @@ async function openAppUpdateDownload() {
         } else if (pendingInterruption) {
           lastInterruption = null;
         }
-        const localProductHelp = !resumeContinuation && !imageGenerationMode && !pendingImages.length && !pendingTextFiles.length ? productGuideHelp(prompt, getCurrentChat()?.messages || []) : null;
+        const localProductHelp = !resumeContinuation && !imageGenerationMode && !pendingImages.length && !pendingTextFiles.length ? ((typeof resolveLocalAgentTurn === "function" ? resolveLocalAgentTurn(prompt) : null) || productGuideHelp(prompt, getCurrentChat()?.messages || [])) : null;
         const localVoiceIdentity = typeof localVoiceIdentityReply === "function" && !resumeContinuation && !imageGenerationMode && !pendingImages.length && !pendingTextFiles.length ? localVoiceIdentityReply(prompt) : "";
         // Check before clearing the composer, saving a turn or starting credit use.
         // A remembered Google profile is not a server-verified session.
@@ -11765,6 +11794,20 @@ async function openAppUpdateDownload() {
             persistChats();
             renderAll();
             if (settings.autoSpeak) await speakAssistantReply(assistantMessage);
+            return;
+          }
+          if (localProductHelp?.agentTurn) {
+            const agentOutcome = executeLocalAgentTurn(localProductHelp.agentTurn);
+            assistantMessage.content = agentOutcome.text;
+            assistantMessage.navigationTarget = null;
+            assistantMessage.navigationAction = null;
+            if (agentOutcome.proposal) assistantMessage.agentProposal = agentOutcome.proposal;
+            assistantMessage.streaming = false;
+            persistChats();
+            renderAll();
+            renderAgentChangesSummary();
+            if (agentOutcome.openActivity) openAgentActivityDialog();
+            if (settings.autoSpeak && agentOutcome.speak) await speakAssistantReply(assistantMessage);
             return;
           }
           if (localProductHelp) {
@@ -12033,6 +12076,533 @@ async function openAppUpdateDownload() {
         }[settings.creativity] || 0.55;
       }
 
+      const AGENT_CHANGE_LIMIT = 80;
+      let agentChanges = loadJson(STORAGE.agentChanges, []);
+      if (!Array.isArray(agentChanges)) agentChanges = [];
+
+      function agentActionsApi() {
+        return typeof window !== "undefined" ? (window.JamdAgentActions || null) : null;
+      }
+
+      function agentValidValue(api, key, value) {
+        const spec = api?.getSpec?.(key);
+        if (!spec) return false;
+        if (spec.type === "boolean") return typeof value === "boolean";
+        return Array.isArray(spec.values) && spec.values.some((item) => item.value === value);
+      }
+
+      function agentValidLogEntry(entry) {
+        const api = agentActionsApi();
+        if (!api || !entry || typeof entry.id !== "string" || !Array.isArray(entry.changes) || !entry.changes.length) return false;
+        if (entry.status !== "applied" && entry.status !== "undone") return false;
+        return entry.changes.every((change) => change && api.getSpec(change.key) && agentValidValue(api, change.key, change.before) && agentValidValue(api, change.key, change.after));
+      }
+
+      function agentSanitizeChanges() {
+        const api = agentActionsApi();
+        if (!api) return;
+        const seen = new Set();
+        agentChanges = agentChanges.filter((entry) => {
+          if (!entry || seen.has(entry.id) || !agentValidLogEntry(entry)) return false;
+          seen.add(entry.id);
+          return true;
+        }).slice(0, AGENT_CHANGE_LIMIT);
+      }
+
+      function agentPersistChanges() {
+        try {
+          localStorage.setItem(STORAGE.agentChanges, JSON.stringify(agentChanges.slice(0, AGENT_CHANGE_LIMIT)));
+        } catch {}
+      }
+
+      function agentNewId() {
+        return globalThis.crypto?.randomUUID?.() || `agent-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      }
+
+      function agentSetProposalStatus(id, status) {
+        for (const chat of chats) {
+          for (const message of chat.messages || []) {
+            if (message?.agentProposal?.id === id) message.agentProposal.status = status;
+          }
+        }
+      }
+
+      function agentSyncSettingControl(key) {
+        const api = agentActionsApi();
+        const spec = api?.getSpec?.(key);
+        const control = spec ? document.getElementById(spec.inputId) : null;
+        if (!control) return;
+        const value = api.readSettingValue(key, settings);
+        if (control.type === "checkbox") control.checked = Boolean(value);
+        else control.value = String(value);
+      }
+
+      function agentApplySettingsPatch(patch) {
+        const api = agentActionsApi();
+        if (!api) throw new Error("Reversible agent API is not loaded");
+        const keys = Object.keys(patch || {});
+        for (const key of keys) {
+          if (!api.getSpec(key)) throw new Error(`Unsupported setting: ${key}`);
+        }
+        if (!keys.length) return;
+        const previousSettings = { ...settings };
+        const voiceWasActiveBefore = Boolean(voiceConversationActive);
+        const wakeBefore = settings.voiceWakeRequired !== false;
+        const nextSettings = { ...settings, ...patch };
+        const wakeChanged = keys.includes("voiceWakeRequired") && wakeBefore !== (nextSettings.voiceWakeRequired !== false);
+        const touchesVoiceMode = keys.includes("autoSpeak") || wakeChanged;
+        let failedKey = null;
+        settings = nextSettings;
+        localStorage.setItem(STORAGE.settings, JSON.stringify(settings));
+        markBackupDirty();
+        try {
+          if (voiceWasActiveBefore && wakeChanged) setVoiceConversationEnabled(false, false);
+          if (touchesVoiceMode) setVoiceConversationEnabled(Boolean(settings.autoSpeak), false);
+          applyAppearance();
+          applyLanguage();
+          updateHeader();
+          for (const key of keys) {
+            if (api.readSettingValue(key, settings) !== patch[key]) {
+              failedKey = key;
+              const error = new Error(`Setting did not apply: ${key}`);
+              if (key === "autoSpeak" && patch[key] === true) error.code = "voice-unavailable";
+              throw error;
+            }
+          }
+          for (const key of keys) agentSyncSettingControl(key);
+        } catch (error) {
+          settings = previousSettings;
+          localStorage.setItem(STORAGE.settings, JSON.stringify(settings));
+          markBackupDirty();
+          if (voiceConversationActive !== voiceWasActiveBefore) {
+            try { setVoiceConversationEnabled(Boolean(previousSettings.autoSpeak), false); } catch {}
+          }
+          applyAppearance();
+          applyLanguage();
+          updateHeader();
+          for (const key of keys) agentSyncSettingControl(key);
+          throw error;
+        }
+      }
+
+      function agentApplyProposal(proposal, source = "receipt") {
+        const api = agentActionsApi();
+        const language = proposal?.language === "es" ? "es" : "en";
+        agentSanitizeChanges();
+        if (!api || !proposal || typeof proposal.id !== "string" || !Array.isArray(proposal.changes) || !proposal.changes.length) {
+          return { ok: false, reason: "invalid", language };
+        }
+        const existing = agentChanges.find((entry) => entry.id === proposal.id);
+        if (existing?.status === "applied") {
+          agentSetProposalStatus(proposal.id, "applied");
+          return { ok: true, entry: existing, already: true };
+        }
+        if (existing?.status === "undone" || proposal.status !== "pending") return { ok: false, reason: "state", language };
+        const changes = proposal.changes;
+        const invalid = changes.some((change) => !change || !api.getSpec(change.key) || !agentValidValue(api, change.key, change.before) || !agentValidValue(api, change.key, change.after));
+        if (invalid) {
+          agentSetProposalStatus(proposal.id, "expired");
+          return { ok: false, reason: "invalid", language };
+        }
+        const conflicts = changes.filter((change) => api.readSettingValue(change.key, settings) !== change.before);
+        if (conflicts.length) {
+          agentSetProposalStatus(proposal.id, "expired");
+          return { ok: false, reason: "conflict", language, labels: conflicts.map((change) => api.settingLabel(change.key, language)) };
+        }
+        const patch = {};
+        for (const change of changes) patch[change.key] = change.after;
+        try {
+          agentApplySettingsPatch(patch);
+        } catch (error) {
+          agentSetProposalStatus(proposal.id, "expired");
+          return { ok: false, reason: "apply", language, code: error?.code || "apply" };
+        }
+        const now = new Date().toISOString();
+        const entry = {
+          id: proposal.id,
+          createdAt: proposal.createdAt || now,
+          appliedAt: now,
+          language: proposal.language === "es" ? "es" : "en",
+          source,
+          status: "applied",
+          changes: changes.map((change) => ({ key: change.key, before: change.before, after: change.after }))
+        };
+        agentChanges.unshift(entry);
+        agentChanges = agentChanges.slice(0, AGENT_CHANGE_LIMIT);
+        agentPersistChanges();
+        agentSetProposalStatus(proposal.id, "applied");
+        return { ok: true, entry };
+      }
+
+      function agentUndoAction(entryId, source = "receipt") {
+        const api = agentActionsApi();
+        agentSanitizeChanges();
+        if (!api) return { ok: false, reason: "unavailable" };
+        const entry = agentChanges.find((item) => item.id === entryId);
+        if (!entry || entry.status !== "applied") return { ok: false, reason: "missing" };
+        const language = entry.language === "es" ? "es" : "en";
+        if (!entry.changes.every((change) => change && api.getSpec(change.key) && agentValidValue(api, change.key, change.before) && agentValidValue(api, change.key, change.after))) {
+          return { ok: false, reason: "invalid", language };
+        }
+        const conflicts = entry.changes.filter((change) => api.readSettingValue(change.key, settings) !== change.after);
+        if (conflicts.length) {
+          return { ok: false, reason: "conflict", language, labels: conflicts.map((change) => api.settingLabel(change.key, language)) };
+        }
+        const patch = {};
+        for (const change of entry.changes) patch[change.key] = change.before;
+        try {
+          agentApplySettingsPatch(patch);
+        } catch (error) {
+          return { ok: false, reason: "apply", language, code: error?.code || "apply" };
+        }
+        entry.status = "undone";
+        entry.undoneAt = new Date().toISOString();
+        entry.undoSource = source;
+        agentPersistChanges();
+        agentSetProposalStatus(entry.id, "undone");
+        return { ok: true, entry };
+      }
+
+      function agentUndoLastAction(source = "chat") {
+        agentSanitizeChanges();
+        const entry = agentChanges.find((item) => item.status === "applied");
+        if (!entry) return { ok: false, reason: "missing" };
+        return agentUndoAction(entry.id, source);
+      }
+
+      function agentChangeLine(change, language, reverse = false) {
+        const api = agentActionsApi();
+        if (!api) return "";
+        const label = api.settingLabel(change.key, language);
+        const before = api.valueLabel(change.key, reverse ? change.after : change.before, language);
+        const after = api.valueLabel(change.key, reverse ? change.before : change.after, language);
+        return `${label}: ${before} → ${after}`;
+      }
+
+      function agentChangeLines(changes, language, reverse = false) {
+        return (changes || []).map((change) => agentChangeLine(change, language, reverse)).join("; ");
+      }
+
+      function agentSettingNames(changes, language) {
+        const api = agentActionsApi();
+        return [...new Set((changes || []).map((change) => api?.settingLabel?.(change.key, language) || change.key))].join(", ");
+      }
+
+      function agentProposalText(proposal) {
+        const language = proposal.language === "es" ? "es" : "en";
+        const count = proposal.changes.length;
+        const descriptions = agentChangeLines(proposal.changes, language);
+        if (language === "es") {
+          return count === 1
+            ? `Puedo cambiar ${descriptions}. Todavía no cambié nada. ¿Lo aplico? Di «sí» para aplicar o «cancela» para dejarlo igual.`
+            : `Puedo cambiar ${count} ajustes: ${descriptions}. Todavía no cambié nada. ¿Los aplico? Di «sí» para aplicar o «cancela» para dejarlo igual.`;
+        }
+        return count === 1
+          ? `I can change ${descriptions}. Nothing has changed yet. Apply it? Say "yes" to apply or "cancel" to leave it unchanged.`
+          : `I can change ${count} settings: ${descriptions}. Nothing has changed yet. Apply them? Say "yes" to apply or "cancel" to leave them unchanged.`;
+      }
+
+      function agentNoopText(change) {
+        const api = agentActionsApi();
+        const language = change.language === "es" ? "es" : "en";
+        const label = api.settingLabel(change.key, language);
+        const value = api.valueLabel(change.key, change.value, language);
+        return language === "es" ? `${label} ya está en «${value}». No hice ningún cambio.` : `${label} is already ${value}. I did not change anything.`;
+      }
+
+      function agentAppliedText(entry, language) {
+        const descriptions = agentChangeLines(entry.changes, language);
+        if (language === "es") return `Hecho. ${descriptions}. El cambio quedó guardado con recibo; puedes deshacerlo con «Deshacer» o diciendo «deshaz el último cambio».`;
+        return `Done. ${descriptions}. The change is saved with a receipt; you can undo it with Undo or by saying "undo the last change".`;
+      }
+
+      function agentCancelledText(proposal, language) {
+        const names = agentSettingNames(proposal.changes, language);
+        return language === "es" ? `Cancelado. No cambié ${names}.` : `Cancelled. I did not change ${names}.`;
+      }
+
+      function agentApplyFailureText(result, language) {
+        if (result.reason === "conflict") {
+          const names = (result.labels || []).join(", ");
+          return language === "es"
+            ? `No apliqué el cambio porque ${names} ya no tiene el valor de la propuesta. No cambié nada. Pídemelo de nuevo para revisar el valor actual.`
+            : `I did not apply the change because ${names} no longer has the value from the proposal. Nothing was changed. Ask me again to review the current value.`;
+        }
+        if (result.reason === "apply" && result.code === "voice-unavailable") {
+          return language === "es" ? "No pude activar el modo de voz porque este navegador no lo permite. No se cambió nada." : "I could not enable voice mode because this browser does not support it. Nothing was changed.";
+        }
+        return language === "es" ? "No pude aplicar el cambio. No se cambió nada." : "I could not apply the change. Nothing was changed.";
+      }
+
+      function agentUndoDoneText(entry, language) {
+        const descriptions = agentChangeLines(entry.changes, language, true);
+        return language === "es" ? `Hecho. Deshice el último cambio de la IA: ${descriptions}.` : `Done. I undid the last AI change: ${descriptions}.`;
+      }
+
+      function agentUndoMissingText(language) {
+        return language === "es" ? "No hay cambios de la IA que pueda deshacer." : "There are no AI changes that I can undo.";
+      }
+
+      function agentUndoConflictText(labels, language) {
+        const names = (labels || []).join(", ");
+        return language === "es"
+          ? `No deshice el cambio porque ${names} ya no tiene el valor que dejó la IA. No sobrescribí tu valor más reciente.`
+          : `I did not undo the change because ${names} no longer has the value the AI left. I did not overwrite your newer value.`;
+      }
+
+      function agentActivityReplyText(language) {
+        return language === "es" ? "Abrí el historial de cambios de la IA en este navegador." : "I opened the AI changes history for this browser.";
+      }
+
+      function agentToastText(kind, result, language) {
+        const es = language === "es";
+        if (kind === "apply") {
+          if (result.ok) return es ? "Cambio aplicado. Puedes deshacerlo desde el recibo." : "Change applied. You can undo it from the receipt.";
+          return agentApplyFailureText(result, language);
+        }
+        if (kind === "cancel") return es ? "Cambio cancelado. No cambié nada." : "Change cancelled. Nothing was changed.";
+        if (kind === "undo") {
+          if (result.ok) return es ? "Cambio deshecho." : "Change undone.";
+          if (result.reason === "conflict") return agentUndoConflictText(result.labels, language);
+          if (result.reason === "missing") return es ? "Ese cambio ya no tiene un recibo activo que deshacer." : "That change no longer has an active receipt to undo.";
+          return es ? "No pude deshacer el cambio. No se cambió nada." : "I could not undo the change. Nothing was changed.";
+        }
+        return "";
+      }
+
+      function resolveLocalAgentTurn(prompt) {
+        const api = agentActionsApi();
+        if (!api) return null;
+        const fallback = resolvedLanguage();
+        const history = getCurrentChat()?.messages || [];
+        const lastMessage = history.length ? history[history.length - 1] : null;
+        const pendingProposal = lastMessage?.role === "assistant" && lastMessage.agentProposal?.status === "pending" ? lastMessage.agentProposal : null;
+        if (pendingProposal) {
+          const confirmation = api.detectConfirmation(prompt, pendingProposal.language === "es" ? "es" : fallback);
+          if (confirmation) {
+            return {
+              id: null,
+              text: "",
+              speak: true,
+              agentTurn: {
+                kind: "confirm",
+                proposal: pendingProposal,
+                accepted: confirmation.kind === "yes",
+                language: confirmation.language || pendingProposal.language || fallback
+              }
+            };
+          }
+        }
+        const undo = api.detectUndoCommand(prompt, fallback);
+        if (undo) return { id: null, text: "", speak: true, agentTurn: { kind: "undo", language: undo.language } };
+        const activity = api.detectActivityCommand(prompt, fallback);
+        if (activity) return { id: null, text: "", speak: false, agentTurn: { kind: "activity", language: activity.language } };
+        const change = api.resolveChangeCommand(prompt, { settings, fallbackLanguage: fallback });
+        if (!change) return null;
+        if (change.same) return { id: null, text: "", speak: true, agentTurn: { kind: "noop", change, language: change.language } };
+        const proposal = {
+          id: agentNewId(),
+          createdAt: new Date().toISOString(),
+          language: change.language,
+          status: "pending",
+          changes: [{ key: change.key, before: change.before, after: change.value }]
+        };
+        return { id: null, text: "", speak: true, agentTurn: { kind: "propose", proposal, language: change.language } };
+      }
+
+      function executeLocalAgentTurn(turn) {
+        const api = agentActionsApi();
+        if (!api) return { text: "The reversible agent is not available in this build.", speak: false };
+        const language = turn.language === "es" ? "es" : "en";
+        if (turn.kind === "propose") return { text: agentProposalText(turn.proposal), speak: true, proposal: turn.proposal };
+        if (turn.kind === "noop") return { text: agentNoopText(turn.change), speak: true };
+        if (turn.kind === "confirm") {
+          const proposal = turn.proposal;
+          if (!proposal || proposal.status !== "pending") {
+            return { text: language === "es" ? "Esa propuesta ya no está pendiente. No cambié nada." : "That proposal is no longer pending. Nothing was changed.", speak: true };
+          }
+          if (!turn.accepted) {
+            agentSetProposalStatus(proposal.id, "cancelled");
+            return { text: agentCancelledText(proposal, language), speak: true };
+          }
+          const result = agentApplyProposal(proposal, "chat");
+          if (result.ok) return { text: agentAppliedText(result.entry, language), speak: true };
+          return { text: agentApplyFailureText(result, language), speak: true };
+        }
+        if (turn.kind === "undo") {
+          const result = agentUndoLastAction("chat");
+          if (result.ok) return { text: agentUndoDoneText(result.entry, language), speak: true };
+          if (result.reason === "missing") return { text: agentUndoMissingText(language), speak: true };
+          if (result.reason === "conflict") return { text: agentUndoConflictText(result.labels, language), speak: true };
+          return { text: language === "es" ? "No pude deshacer el cambio. No se cambió nada." : "I could not undo the change. Nothing was changed.", speak: true };
+        }
+        if (turn.kind === "activity") return { text: agentActivityReplyText(language), speak: false, openActivity: true };
+        return { text: "", speak: false };
+      }
+
+      function renderAgentChangesSummary() {
+        const node = document.getElementById("agentChangesStatus");
+        if (!node) return;
+        if (agentActionsApi()) agentSanitizeChanges();
+        const applied = agentChanges.filter((entry) => entry.status === "applied").length;
+        const undone = agentChanges.filter((entry) => entry.status === "undone").length;
+        const es = resolvedLanguage() === "es";
+        node.textContent = !agentChanges.length
+          ? (es ? "Todavía no hay cambios de la IA. Solo se guardan en este navegador." : "No AI changes yet. They are stored only in this browser.")
+          : (es ? `${applied} aplicados · ${undone} deshechos · guardado solo en este navegador` : `${applied} applied · ${undone} undone · stored only in this browser`);
+      }
+
+      function renderAgentActivityDialog() {
+        const api = agentActionsApi();
+        const list = document.getElementById("agentActivityList");
+        if (!api || !list) return;
+        agentSanitizeChanges();
+        const es = resolvedLanguage() === "es";
+        const language = es ? "es" : "en";
+        const title = document.getElementById("agentActivityTitle");
+        const intro = document.getElementById("agentActivityIntro");
+        if (title) title.textContent = es ? "Cambios de la IA" : "AI changes";
+        if (intro) intro.textContent = es
+          ? "Cada cambio seguro que hizo el asistente en este navegador aparece aquí con su recibo. Deshacer solo restaura un valor que todavía coincide con el recibo aplicado."
+          : "Each safe change the assistant made in this browser appears here with its receipt. Undo only restores a value that still matches the applied receipt.";
+        list.replaceChildren();
+        if (!agentChanges.length) {
+          const empty = document.createElement("p");
+          empty.className = "agent-history-empty";
+          empty.textContent = es ? "Todavía no hay cambios de la IA en este navegador." : "No AI changes in this browser yet.";
+          list.append(empty);
+          return;
+        }
+        for (const entry of agentChanges) {
+          const row = document.createElement("div");
+          row.className = "agent-history-row";
+          const info = document.createElement("div");
+          info.className = "agent-history-info";
+          const heading = document.createElement("strong");
+          heading.textContent = (entry.changes || []).map((change) => api.settingLabel(change.key, language)).join(", ");
+          const values = document.createElement("span");
+          values.className = "agent-history-values";
+          values.textContent = (entry.changes || []).map((change) => `${api.valueLabel(change.key, change.before, language)} → ${api.valueLabel(change.key, change.after, language)}`).join(" · ");
+          const meta = document.createElement("small");
+          meta.className = "agent-history-meta";
+          const when = new Date(entry.createdAt || entry.appliedAt || Date.now()).toLocaleString(es ? "es-ES" : "en-US", { dateStyle: "medium", timeStyle: "short" });
+          meta.textContent = `${when} · ${entry.status === "undone" ? (es ? "Deshecho" : "Undone") : (es ? "Aplicado" : "Applied")}`;
+          info.append(heading, values, meta);
+          row.append(info);
+          if (entry.status === "applied") {
+            const undo = document.createElement("button");
+            undo.type = "button";
+            undo.className = "mini-action";
+            undo.textContent = es ? "Deshacer" : "Undo";
+            undo.addEventListener("click", () => {
+              const result = agentUndoAction(entry.id, "history");
+              persistChats();
+              renderAgentChangesSummary();
+              renderAgentActivityDialog();
+              renderAll();
+              showToast(agentToastText("undo", result, language));
+            });
+            row.append(undo);
+          }
+          list.append(row);
+        }
+      }
+
+      function openAgentActivityDialog() {
+        const dialog = document.getElementById("agentActivityDialog");
+        if (!dialog || !agentActionsApi()) return;
+        renderAgentActivityDialog();
+        if (!dialog.open) {
+          try { dialog.showModal(); } catch {}
+        }
+      }
+
+      function createAgentReceiptElement(proposal) {
+        const api = agentActionsApi();
+        if (!api || !proposal || !Array.isArray(proposal.changes) || !proposal.changes.length) return null;
+        const es = proposal.language === "es";
+        const language = es ? "es" : "en";
+        const logEntry = agentChanges.find((entry) => entry.id === proposal.id);
+        let status = proposal.status || "pending";
+        if (logEntry?.status === "undone") status = "undone";
+        else if (logEntry?.status === "applied" && status === "pending") status = "applied";
+        const card = document.createElement("div");
+        card.className = "agent-receipt";
+        card.dataset.status = status;
+        card.setAttribute("role", "group");
+        const head = document.createElement("div");
+        head.className = "agent-receipt-head";
+        const title = document.createElement("span");
+        title.className = "agent-receipt-title";
+        title.textContent = status === "applied" || status === "undone" ? (es ? "Recibo de cambio" : "Change receipt") : (es ? "Cambio propuesto" : "Proposed change");
+        const statusNode = document.createElement("span");
+        statusNode.className = "agent-receipt-status";
+        statusNode.textContent = ({
+          pending: es ? "Esperando confirmación" : "Awaiting confirmation",
+          applied: es ? "Aplicado" : "Applied",
+          cancelled: es ? "Cancelado" : "Cancelled",
+          undone: es ? "Deshecho" : "Undone",
+          expired: es ? "Ya no se puede aplicar" : "No longer applicable"
+        })[status] || status;
+        head.append(title, statusNode);
+        const changes = document.createElement("div");
+        changes.className = "agent-receipt-changes";
+        for (const change of proposal.changes) {
+          const row = document.createElement("div");
+          row.className = "agent-change-row";
+          const label = document.createElement("span");
+          label.className = "agent-change-label";
+          label.textContent = api.settingLabel(change.key, language);
+          const before = document.createElement("span");
+          before.className = "agent-change-from";
+          before.textContent = api.valueLabel(change.key, change.before, language);
+          const arrow = document.createElement("span");
+          arrow.className = "agent-change-arrow";
+          arrow.setAttribute("aria-hidden", "true");
+          arrow.textContent = "→";
+          const after = document.createElement("span");
+          after.className = "agent-change-to";
+          after.textContent = api.valueLabel(change.key, change.after, language);
+          row.append(label, before, arrow, after);
+          changes.append(row);
+        }
+        card.append(head, changes);
+        if (status === "pending") {
+          const actions = document.createElement("div");
+          actions.className = "agent-receipt-actions";
+          const apply = makeMiniButton(es ? "Aplicar" : "Apply", () => {
+            const result = agentApplyProposal(proposal, "receipt");
+            persistChats();
+            renderAgentChangesSummary();
+            renderAll();
+            showToast(agentToastText("apply", result, language));
+          });
+          apply.classList.add("agent-apply-btn");
+          const cancel = makeMiniButton(es ? "Cancelar" : "Cancel", () => {
+            agentSetProposalStatus(proposal.id, "cancelled");
+            persistChats();
+            renderAgentChangesSummary();
+            renderAll();
+            showToast(agentToastText("cancel", null, language));
+          });
+          actions.append(apply, cancel);
+          card.append(actions);
+        } else if (status === "applied" && logEntry?.status === "applied") {
+          const actions = document.createElement("div");
+          actions.className = "agent-receipt-actions";
+          const undo = makeMiniButton(es ? "Deshacer" : "Undo", () => {
+            const result = agentUndoAction(proposal.id, "receipt");
+            persistChats();
+            renderAgentChangesSummary();
+            renderAll();
+            showToast(agentToastText("undo", result, language));
+          });
+          actions.append(undo);
+          card.append(actions);
+        }
+        return card;
+      }
+
       function productGuideEntries(language = resolvedLanguage()) {
         const es = language === "es";
         return [
@@ -12099,7 +12669,9 @@ async function openAppUpdateDownload() {
         const items=productGuideEntries().filter(entry=>document.getElementById(entry.id));
         const base = "Verified navigation map from this JamdDmaj build. These are UI facts, not live account/execution status. Never invent tabs, eligibility restrictions, balances or enabled trading. Prefer these exact routes over previous assistant guesses. On small screens the sidebar is behind Menu ☰ and has its own scrollbar. Navigation only; never claim an action was performed without a real result.\n"+items.map(entry=>entry.name+": "+entry.path+" "+entry.note).join("\n");
         const catalog = jamdAppCatalog();
-        return catalog?.buildAppKnowledge ? `${base}\n\n${catalog.buildAppKnowledge()}` : base;
+        const map = catalog?.buildAppKnowledge ? `${base}\n\n${catalog.buildAppKnowledge()}` : base;
+        const reversibleAgent = typeof window !== "undefined" && window.JamdAgentActions?.buildAgentKnowledge ? window.JamdAgentActions.buildAgentKnowledge() : "";
+        return reversibleAgent ? `${map}\n\n${reversibleAgent}` : map;
       }
       function productCapabilityFacts() {
         return `Authoritative JamdDmaj build facts; these supersede inaccurate old assistant replies, not live account checks.
@@ -13614,6 +14186,7 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
             learnNotificationLastAt: localStorage.getItem(STORAGE.learnNotificationLastAt),
             deviceId: getDeviceId(),
             memories: explicitMemories,
+            agentChanges,
             accountProfile
           }
         };
@@ -14238,6 +14811,14 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
         if (Array.isArray(data.memories)) {
           localStorage.setItem(STORAGE.memories, JSON.stringify(data.memories.slice(-40)));
         }
+        if (Array.isArray(data.agentChanges)) {
+          agentChanges = data.agentChanges.slice(0, AGENT_CHANGE_LIMIT);
+          agentSanitizeChanges();
+          agentPersistChanges();
+        } else {
+          agentChanges = [];
+          agentPersistChanges();
+        }
         if (data.accountProfile?.provider) {
           localStorage.setItem(STORAGE.accountProfile, JSON.stringify(data.accountProfile));
         }
@@ -14279,6 +14860,7 @@ Security and privacy facts: JamdDmaj never needs a seed phrase or private key. W
         ].forEach((id) => markControl(id, "appearance"));
         document.querySelector(".advanced-settings")?.setAttribute("data-settings-panel-content", "ai");
         const sections = {
+          agentChangesSection: "ai",
           accountSection: "account",
           memorySection: "memory",
           dataSection: "backup",
@@ -14359,6 +14941,7 @@ function openSettings(focusSection = "", options = {}) {
         updateConnectionStatus();
         updateCloudBackupStatus();
         renderMemorySettings();
+        renderAgentChangesSummary();
         renderAppUpdateStatus(latestAppStatus || { version: APP_VERSION });
         if (!latestAppStatus || compareVersions(cleanAppVersion(latestAppStatus.latestVersion || latestAppStatus.version || APP_VERSION), APP_VERSION) <= 0) {
           checkForAppUpdate(false);
@@ -17700,6 +18283,7 @@ if (tgResult) {
         }
       });
       els.settingsForm.addEventListener("submit", saveSettings);
+      document.getElementById("agentActivityBtn")?.addEventListener("click", openAgentActivityDialog);
       document.getElementById("projectForm").addEventListener("submit", (event) => {
         if (event.submitter?.value !== "save") {
           pendingProjectChatId = null;
@@ -18032,12 +18616,54 @@ if (tgResult) {
   <iframe class="rewards-app-frame" id="rewardsAppFrame" title="Jamd's Rewards" src="about:blank"></iframe>
   <button class="rewards-app-back" id="rewardsAppBack" type="button">← Back to app</button>
 </section>
+<style id="agentActionsStyle">
+  .agent-receipt {
+    display: grid;
+    gap: 8px;
+    margin-top: 10px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--accent);
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--panel-2) 78%, transparent);
+  }
+  .agent-receipt[data-status="applied"] { border-left-color: var(--success); }
+  .agent-receipt[data-status="undone"],
+  .agent-receipt[data-status="cancelled"],
+  .agent-receipt[data-status="expired"] { border-left-color: var(--muted); }
+  .agent-receipt-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+  .agent-receipt-title { color: var(--muted); font-size: .68rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+  .agent-receipt-status { color: var(--accent-2); font-size: .7rem; font-weight: 700; }
+  .agent-receipt[data-status="applied"] .agent-receipt-status { color: var(--success); }
+  .agent-receipt-changes { display: grid; gap: 5px; }
+  .agent-change-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-size: .86rem; }
+  .agent-change-label { font-weight: 700; }
+  .agent-change-from { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+  .agent-change-to { font-weight: 700; }
+  .agent-change-arrow { color: var(--muted); }
+  .agent-receipt-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+  .agent-receipt-actions .mini-action { padding: 6px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel-2); color: var(--text); font-size: .76rem; font-weight: 700; }
+  .agent-receipt-actions .mini-action:hover { background: var(--accent-soft); color: var(--text); }
+  .agent-receipt-actions .agent-apply-btn { border-color: transparent; background: var(--accent); color: #fff; }
+  .agent-receipt-actions .agent-apply-btn:hover { background: var(--accent); color: #fff; filter: brightness(1.08); }
+  .agent-activity-dialog { width: min(640px, calc(100vw - 24px)); }
+  .agent-activity-dialog .dialog-body { max-height: min(70vh, 560px); overflow-y: auto; }
+  .agent-activity-intro { margin: 0; color: var(--muted); font-size: .86rem; }
+  .agent-activity-list { display: grid; gap: 10px; margin-top: 12px; }
+  .agent-history-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); }
+  .agent-history-info { display: grid; gap: 2px; min-width: 0; }
+  .agent-history-info strong { font-size: .88rem; }
+  .agent-history-values { color: var(--text); font-size: .82rem; }
+  .agent-history-meta { color: var(--muted); font-size: .7rem; }
+  .agent-history-empty { color: var(--muted); font-size: .88rem; padding: 12px 0; }
+</style>
 <script type="module" src="fair-launch-ui.js?v=1.38.27"></script>
-<script type="module" src="wallet-login-ui.js?v=1.81.252"></script>
+<script type="module" src="wallet-login-ui.js?v=1.81.253"></script>
   <script type="module" src="web-trial-ui.js"></script>
   <script type="module" src="jamd-credit-ui.js"></script>
   <script type="module" src="first-visit-ui.js"></script>
-  <script type="module" src="app-catalog.js?v=1.81.252"></script>
+  <script type="module" src="app-catalog.js?v=1.81.253"></script>
+  <script type="module" src="agent-actions.js?v=1.81.253"></script>
   <script type="module" src="command-center.js"></script>
 </body>
 </html>
