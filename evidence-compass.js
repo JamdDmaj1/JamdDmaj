@@ -2,8 +2,8 @@
 //
 // This module is pure data and deterministic analysis. It never asks a model
 // to fill gaps. The client sends a topic to /api/live with mode "horizon" and
-// renders the sources that were actually returned. Coverage and novelty are
-// heuristics about those search results, never truth scores.
+// renders the sources that were actually returned. Coverage, freshness and
+// temporal signals are heuristics about those search results, never truth scores.
 
 export const EVIDENCE_COMPASS_VERSION = 1;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -39,9 +39,9 @@ const FRESHNESS_LABELS = Object.freeze({
 const NOVELTY_LABELS = Object.freeze({
   no_trace: { en: "No trace in this search", es: "Sin rastro en esta búsqueda" },
   unknown: { en: "No dates to estimate it", es: "Sin fechas para estimarla" },
-  very_new: { en: "Possibly very new", es: "Posible tema muy nuevo" },
-  recent: { en: "Recent activity", es: "Con actividad reciente" },
-  established: { en: "With a dated track record", es: "Con recorrido temporal" }
+  very_new: { en: "Recent sources only", es: "Solo fuentes recientes" },
+  recent: { en: "Recent activity", es: "Actividad reciente" },
+  established: { en: "Includes older sources", es: "Incluye fuentes anteriores" }
 });
 
 function normalizeText(value) {
@@ -242,7 +242,10 @@ function relevantTokens(topic) {
 function isRelevantResult(topic, result) {
   const tokens = relevantTokens(topic);
   if (!tokens.length) return true;
-  const haystack = normalizeText([result?.title, result?.snippet, result?.content, result?.url].filter(Boolean).join(" "));
+  // Title-level matching is deliberately stricter than matching the full
+  // extracted article content: a passing mention inside an unrelated film
+  // article or search snippet must not count as a source on the topic.
+  const haystack = normalizeText(result?.title || result?.url || "");
   return tokens.some((token) => {
     const stem = token.length >= 5 ? token.replace(/(?:es|s)$/i, "") : token;
     const re = new RegExp(`(?:^|[^a-z0-9])${stem.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[a-z0-9]*`);
@@ -266,6 +269,23 @@ function domainOf(url) {
     const parsed = new URL(url);
     if (!/^https?:$/.test(parsed.protocol)) return "";
     return parsed.hostname.replace(/^www\./i, "").toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
+function canonicalResultUrl(value) {
+  try {
+    const parsed = new URL(value);
+    if (!/^https?:$/.test(parsed.protocol)) return "";
+    if (/(^|\.)bing\.com$/i.test(parsed.hostname) && /\/news\/apiclick\.aspx$/i.test(parsed.pathname)) {
+      const target = parsed.searchParams.get("url");
+      if (target) {
+        const inner = new URL(target);
+        if (/^https?:$/.test(inner.protocol)) return inner.href;
+      }
+    }
+    return parsed.href;
   } catch {
     return "";
   }
@@ -312,8 +332,8 @@ export function buildEvidenceReport(options = {}) {
       discarded += 1;
       continue;
     }
-    let normalizedUrl = url;
-    try { normalizedUrl = new URL(url).href; } catch { discarded += 1; continue; }
+    const normalizedUrl = canonicalResultUrl(url);
+    if (!normalizedUrl) { discarded += 1; continue; }
     if (seenUrls.has(normalizedUrl)) {
       discardedDuplicate += 1;
       continue;
@@ -328,7 +348,7 @@ export function buildEvidenceReport(options = {}) {
       discarded += 1;
       continue;
     }
-    const kind = kindOf(raw);
+    const kind = kindOf({ ...raw, url: normalizedUrl });
     const published = normalizePublished(raw?.published);
     sources.push({
       title: cleanText(raw?.title || domain || "Fuente", 180),
@@ -464,10 +484,17 @@ export function buildEvidenceReport(options = {}) {
       );
     }
     if (noveltyKey === "very_new") {
-      addGap(
-        "All dated sources are from the last 30 days; there may be little historical perspective yet.",
-        "Todas las fuentes fechadas son de los últimos 30 días; puede faltar perspectiva histórica."
-      );
+      if (count <= 2 || domains <= 2) {
+        addGap(
+          "There are few relevant sources and all dated ones are from the last 30 days: this could be a very new topic or a recent story. Try other names, dates or primary sources.",
+          "Hay pocas fuentes relevantes y todas las fechadas son de los últimos 30 días: podría ser un tema muy nuevo o una noticia reciente. Prueba otros nombres, fechas o fuentes primarias."
+        );
+      } else {
+        addGap(
+          "All dated sources are from the last 30 days; no older dated sources appeared in these results.",
+          "Todas las fuentes fechadas son de los últimos 30 días; no aparecieron fuentes fechadas más antiguas en estos resultados."
+        );
+      }
     } else if (newestAge !== null && newestAge > 365) {
       addGap(
         "The newest dated source is more than a year old.",
@@ -531,9 +558,9 @@ export function buildEvidenceKnowledge() {
   return [
     "EVIDENCE COMPASS — UNIVERSAL LIVE EVIDENCE LENS (verified build capability):",
     "- The local client can run a topic-agnostic live search and show a deterministic evidence card for any topic, including a brand-new or not-yet-indexed subject. It is available from the Evidence button on ordinary assistant replies and via explicit chat commands such as 'brújula de evidencia de <tema>' / 'evidence compass for <topic>', 'estado de la evidencia sobre <tema>', or 'how established is <topic>'.",
-    "- It asks /api/live for mode horizon (a forced live search for general topics), then filters out sources with low lexical relevance to the topic. The card shows coverage of the search (counts of relevant sources/domains and source kinds), freshness from publication dates, a temporal novelty signal, coverage gaps, and short excerpts plus links. Scores describe what this search found at that moment; they are not truth scores, ratings of source quality, or proof of absence. Never present them as certainty.",
+    "- It asks /api/live for mode horizon (a forced live search for general topics), then filters out sources whose title is not lexically relevant to the topic. Bing news redirects are resolved to the publisher domain. The card shows coverage of the search (counts of relevant sources/domains and source kinds), freshness from publication dates, a cautious temporal signal (recent sources only, recent activity, older sources included, or insufficient dates), coverage gaps, and short excerpts plus links. Scores describe what this search found at that moment; they are not truth scores, ratings of source quality, or proof of absence. Recent page dates do not prove a topic is new. Never present them as certainty.",
     "- If no relevant sources are found, it says the search found no relevant sources and does not imply the topic is false or nonexistent. A missing result may mean a very new topic, another spelling/language, or no indexed sources. The card suggests primary sources or another search. Do not invent facts, sources, dates or a verdict to fill the gap.",
-    "- The model itself cannot run this lookup. The client runs it before the login/model path and the results are deterministic. Do not claim to have performed an evidence search unless the card is actually present. Explain the capability accurately, including that coverage and novelty are heuristics over the retrieved sources, not a certification.",
+    "- The model itself cannot run this lookup. The client runs it before the login/model path and the results are deterministic. Do not claim to have performed an evidence search unless the card is actually present. Explain the capability accurately, including that coverage, freshness and temporal signals are heuristics over the retrieved sources, not a certification.",
     "- Private-looking queries (for example seed phrase, private key, password, email or wallet-address patterns) are blocked by the server and never sent to search providers. This lens is topic-level; it does not publish private chats or build a public wiki."
   ].join("\n");
 }

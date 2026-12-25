@@ -94,10 +94,10 @@ test("a new or thinly attested topic is marked as such with singular grammar", (
   assert.equal(report.coverage.label, "Limitada");
   assert.equal(report.freshness.label, "Muy reciente");
   assert.equal(report.novelty.key, "very_new");
-  assert.equal(report.novelty.label, "Posible tema muy nuevo");
+  assert.equal(report.novelty.label, "Solo fuentes recientes");
   assert.match(report.gaps.join(" "), /Solo se encontró 1 resultado relevante/);
   assert.match(report.gaps.join(" "), /Hay solo 1 dominio independiente representado/);
-  assert.match(report.gaps.join(" "), /Todas las fuentes fechadas son de los últimos 30 días/);
+  assert.match(report.gaps.join(" "), /podría ser un tema muy nuevo o una noticia reciente/);
   assert.match(api.summarizeEvidenceReport(report), /1 fuente relevante de 1 dominio/);
 });
 
@@ -161,6 +161,27 @@ test("broad multi-kind coverage and deterministic dates are computed from the re
   assert.match(later.gaps.join(" "), /The newest dated source is more than a year old/);
 });
 
+test("title relevance rejects passing mentions and Bing news redirects resolve to the publisher", () => {
+  const bingNews = "https://www.bing.com/news/apiclick.aspx?ref=x&aid=1&url=https%3a%2f%2fexample.org%2fnews%2fphotosynthesis&c=1";
+  const results = [
+    result("The Angel in the Clock", "https://en.wikipedia.org/wiki/The_Angel_in_the_Clock", "wikipedia_result", "", "Una película mexicana titulada Fotosíntesis."),
+    result("FotoSÍNTEsis - YouTube", "https://www.youtube.com/watch?v=abc", "video_result", "2025-07-15T07:00:00Z", "FotoSÍNTEsis YouTube"),
+    result("Los árboles intensificaron la fotosíntesis", bingNews, "news_result", "2026-12-21T13:40:00Z", "La fotosíntesis de los árboles.")
+  ];
+  const report = api.buildEvidenceReport(REPORT_OPTIONS("fotosíntesis", results, "es"));
+  assert.equal(report.coverage.rawCount, 3);
+  assert.equal(report.coverage.count, 2);
+  assert.equal(report.coverage.discarded, 1);
+  assert.equal(report.coverage.discardedDuplicate, 0);
+  assert.ok(!report.sources.some((source) => source.domain === "bing.com"));
+  assert.ok(!report.sources.some((source) => source.domain === "en.wikipedia.org"));
+  const publisher = report.sources.find((source) => source.domain === "example.org");
+  assert.ok(publisher);
+  assert.equal(publisher.url, "https://example.org/news/photosynthesis");
+  assert.equal(publisher.kind, "news");
+  assert.ok(report.sources.some((source) => source.domain === "youtube.com" && source.kind === "video"));
+});
+
 test("the prompt knowledge is explicit about limits, privacy and non-existence", () => {
   const knowledge = api.buildEvidenceKnowledge();
   assert.match(knowledge, /EVIDENCE COMPASS/);
@@ -168,7 +189,8 @@ test("the prompt knowledge is explicit about limits, privacy and non-existence",
   assert.match(knowledge, /not truth scores/);
   assert.match(knowledge, /not proof of absence|never proof of nonexistence|does not imply the topic is false/i);
   assert.match(knowledge, /Private-looking queries/);
-  assert.match(knowledge, /low lexical relevance/);
+  assert.match(knowledge, /lexically relevant/);
+  assert.match(knowledge, /Recent page dates do not prove a topic is new/);
   assert.match(knowledge, /brújula de evidencia/);
 });
 

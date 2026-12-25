@@ -1,6 +1,6 @@
 # JamdDmaj Evidence Compass
 
-Version 1.81.254 adds the Evidence Compass (Brújula de Evidencia): a
+Version 1.81.255 adds the Evidence Compass (Brújula de Evidencia): a
 topic-agnostic lens that turns a live search into an honest map of what was
 found, how fresh and varied it is, and what is missing. It works for ordinary
 subjects, emerging subjects, and names that return no relevant sources.
@@ -26,7 +26,7 @@ The research we reviewed points to an epistemic gap around novelty:
 
 We did not find the following combination in a mainstream consumer assistant:
 **zero setup, any topic, one live search, a deterministic card of relevant
-source coverage/freshness/source types/gaps, a novelty signal, and explicit
+source coverage/freshness/source types/gaps, a cautious temporal signal, and explicit
 language for "not found ≠ nonexistent".** This feature does not claim to be
 world-first; it implements that combination for JamdDmaj.
 
@@ -48,15 +48,17 @@ world-first; it implements that combination for JamdDmaj.
    rate limits. Private-looking queries are blocked before providers are
    contacted. The response is returned by existing search providers through
    `lib/live-retrieval.js`.
-4. The client filters out results with low lexical relevance to the topic
-   (a transparent heuristic, shown in the card), deduplicates URLs and rejects
-   non-http links.
+4. The client filters out results whose title is not lexically relevant to the
+   topic (a deliberately stricter heuristic than matching any passing mention
+   in article content; discards are shown in the card), deduplicates URLs and
+   rejects non-http links. Bing news redirect URLs are resolved to the
+   publisher domain before domains are counted and links are rendered.
 5. It computes:
    - **source coverage**: number of relevant results, independent domains and
      source kinds (reference, news, research, institutional, video, web);
    - **freshness**: newest publication date, if dates are present;
-   - **temporal signal**: no trace, insufficient dates, possibly very new,
-     recent activity, or dated track record;
+   - **temporal signal**: no trace, insufficient dates, recent sources only,
+     recent activity, or older sources included;
    - **limits and gaps**: few results/domains, low relevance discards,
      missing dates, no news, no research/institutional sources, no historical
      perspective, and similar coverage gaps;
@@ -90,9 +92,13 @@ English patterns include:
 
 ## Limits and privacy
 
-- Coverage, freshness and novelty are heuristics over **one live search at
+- Coverage, freshness and temporal signals are heuristics over **one live search at
   that moment**, not truth scores, source-quality ratings or a census of the
   internet. The card states this in its footer.
+- Recent page dates describe the sources found, not the age of the topic. A
+  possible-new-topic note is only added when coverage is narrow and all dated
+  sources are recent. Coverage does not assert that a topic is new, false or
+  nonexistent.
 - No relevant result means the search did not find a relevant source. It may
   be a very new topic, another spelling/language, or not indexed. It is never
   proof that the subject is false or nonexistent. In that case the UI offers
@@ -119,7 +125,7 @@ English patterns include:
 ## Verification at release time
 
 - Module tests: parsing commands, cleaning questions, relevant/irrelevant
-  results, domains, dates, freshness, novelty, gaps, singular/plural, no
+  results, domains, dates, freshness, temporal signal, gaps, singular/plural, no
   results, blocked URLs, broad coverage, knowledge text.
 - API tests: horizon mode forces a search for a static topic, normal mode
   stays unchanged, private queries never reach providers.
